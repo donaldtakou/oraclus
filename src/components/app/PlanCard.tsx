@@ -23,10 +23,10 @@ const PlanCard = ({ plan, index, state = 'open', insufficient, onBuy }: Props) =
       <div className="flex gap-4 p-4">
         <div className="relative h-28 w-24 shrink-0 overflow-hidden rounded-lg bg-secondary sm:h-32 sm:w-28">
           <img src={planImage(index)} alt="" loading="lazy" className="h-full w-full object-cover" />
-          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 bg-foreground/90 px-1.5 py-0.5 text-[10px] font-bold text-background"><Cpu className="h-3 w-3" /> ROBOT {index + 1}</span>
+          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 bg-foreground/90 px-1.5 py-0.5 text-[10px] font-bold text-background"><Cpu className="h-3 w-3" /> PLAN {index + 1}</span>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="eyebrow">Robot de minage</p>
+          <p className="eyebrow">Équipement de minage</p>
           <h3 className="truncate font-display text-base font-semibold sm:text-lg">{plan.name}</h3>
           <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">
             <TrendingUp className="h-3 w-3" /> +{fmt(daily)} F / jour

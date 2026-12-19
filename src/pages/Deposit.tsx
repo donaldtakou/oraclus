@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Workspace, Step, LedgerRow, fieldClass, Segmented } from '@/components/app/Workspace';
 import { paymentErrorBody, paymentErrorMessage } from '@/lib/payment-error';
 import { Button } from '@/components/ui/button';
+import { WITHDRAWAL_BUDGET_NOTICE, WITHDRAWAL_TERMS } from '@/lib/userLevels';
 import { useSasPayCoverage } from '@/hooks/useSasPayCoverage';
 
 const quickAmounts = [2000, 3500, 7000, 12000, 35000, 70000];
@@ -26,7 +27,7 @@ const Deposit = () => {
   const numAmount = Number(amount) || 0;
   const phoneValidation = useMemo(() => phone ? validatePhoneNumber(phone, selectedCountry) : null, [phone, selectedCountry]);
   const coverage = useSasPayCoverage(!!selectedCountry);
-  const countryAvailable = selectedCountry?.operators.some(op => coverage.operators?.[op.code]?.canDeposit) === true;
+  const countryAvailable = coverage.paymentCountries.some(country => country.code === selectedCountry?.code);
   const countryUnavailableReason = !profile ? 'Chargement du profil…' : coverage.isLoading ? 'Vérification des réseaux…' :
     coverage.error?.message || 'Les dépôts SasPay sont indisponibles pour le pays de ce compte.';
 
@@ -69,7 +70,8 @@ const Deposit = () => {
   };
 
   return (
-    <Workspace kicker="Portefeuille" title="Effectuer un dépôt" intro="Rechargez votre compte avec SasPay. Le solde est crédité après confirmation du paiement.">
+    <Workspace kicker="Portefeuille" title="Effectuer un dépôt" intro="Le solde est crédité après confirmation du paiement. Vérifiez les conditions de retrait avant tout dépôt.">
+      <p className="mb-5 border-l-2 border-warning pl-3 text-sm leading-relaxed">{WITHDRAWAL_TERMS} {WITHDRAWAL_BUDGET_NOTICE}</p>
       {!selectedCountry || !countryAvailable ? (
         <div className="rounded-md border border-border bg-card p-6">
           <p className="font-medium">Dépôt Mobile Money {selectedCountry?.name}</p>

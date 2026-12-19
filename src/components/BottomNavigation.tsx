@@ -2,10 +2,10 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { House, Users, Boxes, Headset, UserRound, ChartNoAxesCombined } from 'lucide-react';
 
 const navItems = [
-  { path: '/dashboard', icon: House, label: 'Accueil', also: ['/plans'] },
+  { path: '/dashboard', icon: House, label: 'Accueil', also: ['/equipements'] },
   { path: '/market', icon: ChartNoAxesCombined, label: 'Marché', also: [] },
   { path: '/team', icon: Users, label: 'Équipe', also: [] },
-  { path: '/investments', icon: Boxes, label: 'Mes plans', also: [] },
+  { path: '/investments', icon: Boxes, label: 'Actifs', also: ['/plans'] },
   { path: '/help', icon: Headset, label: 'Service', also: [] },
   { path: '/profile', icon: UserRound, label: 'Moi', also: [] },
 ];

@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { getCountryByCode, validatePhoneNumber } from '@/lib/countries';
 import { formatCurrency } from '@/lib/plans';
 import { useAuth } from '@/hooks/useAuth';
-import { WITHDRAWAL_CONFIG } from '@/lib/userLevels';
+import { useWithdrawableAmount } from '@/hooks/useWithdrawableAmount';
+import { WITHDRAWAL_CONFIG, WITHDRAWAL_TERMS, WITHDRAWAL_BUDGET_NOTICE } from '@/lib/userLevels';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Workspace, Step, LedgerRow, fieldClass, Segmented, OperatorList } from '@/components/app/Workspace';
@@ -26,14 +27,17 @@ const Withdraw = () => {
   const [isPromoter, setIsPromoter] = useState(false);
   const [canSelectCountry, setCanSelectCountry] = useState(false);
   const coverage = useSasPayCoverage(canSelectCountry);
-  const countries = coverage.payoutCountries;
-  const selectedCountry = getCountryByCode((canSelectCountry && payoutCountry) || profile?.country_code);
+  const countries = coverage.data?.maintenance === false
+    ? coverage.payoutCountries.filter(c => c.operators.some(o => coverage.operators?.[o.code]?.canPayout === true))
+    : [];
+  const selectedCountry = canSelectCountry && payoutCountry
+    ? countries.find(c => c.code === payoutCountry) : getCountryByCode(profile?.country_code);
   const [selectedOperator, setSelectedOperator] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [withdrawable, setWithdrawable] = useState<number | null>(null);
-  const [unspentGift, setUnspentGift] = useState(0);
-
-  const mainWallet = Number(profile?.deposit_balance || 0);
+  const withdrawal = useWithdrawableAmount();
+  const withdrawable = withdrawal.amount;
+  const unspentGift = Number(profile?.gift_balance ?? 0);
+  const earned = Number(profile?.total_earned ?? 0);
   const balance = Number(profile?.balance || 0);
   const availableBalance = withdrawable ?? 0;
   const isCapped = withdrawable !== null && withdrawable < balance;
@@ -81,15 +85,12 @@ const Withdraw = () => {
         setIsPromoter(!!data?.some(row => row.role === 'promoter'));
         setCanSelectCountry(!!data?.length);
       });
-    supabase.rpc('get_withdrawable_amount', { p_user_id: user.id })
-      .then(({ data }) => { if (data !== null && data !== undefined) setWithdrawable(Number(data)); });
-    supabase.from('profiles').select('gift_balance').eq('user_id', user.id).single()
-      .then(({ data }) => setUnspentGift(Number(data?.gift_balance || 0)));
-  }, [user, profile?.balance]);
+  }, [user]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedCountry) { toast.error(countryUnavailableReason); return; }
+    if (withdrawable === null) { toast.error('Le montant retirable n’a pas pu être vérifié.'); return; }
     if (!availableOperators.some(operator => operator.code === selectedOperator)) { toast.error('Réseau SasPay indisponible.'); return; }
     if (quoteQuery.isFetching || quoteQuery.isError || quoteQuery.data?.feeChargeMode !== 'DEDUCTED') { toast.error('Attendez le calcul des frais SasPay avant de confirmer.'); return; }
     if (numAmount < WITHDRAWAL_CONFIG.minAmount || numAmount > WITHDRAWAL_CONFIG.maxAmount) { toast.error(`Montant compris entre ${formatCurrency(WITHDRAWAL_CONFIG.minAmount)} et ${formatCurrency(WITHDRAWAL_CONFIG.maxAmount)} requis.`); return; }
@@ -139,21 +140,27 @@ const Withdraw = () => {
     }
   };
 
-  const canSubmit = sasPayCountryAvailable && !opsLoading && availableOperators.some(operator => operator.code === selectedOperator) &&
+  const canSubmit = withdrawable !== null && sasPayCountryAvailable && !opsLoading && availableOperators.some(operator => operator.code === selectedOperator) &&
     numAmount >= WITHDRAWAL_CONFIG.minAmount && numAmount <= WITHDRAWAL_CONFIG.maxAmount && numAmount % 100 === 0 &&
     numAmount <= availableBalance && !!selectedOperator && !!beneficiaryName.trim() && phoneCheck.isValid &&
     !!quoteQuery.data && quoteQuery.data.feeChargeMode === 'DEDUCTED' && !quoteQuery.isFetching && !quoteQuery.isError;
 
   const fcfa = (value: number) => value.toLocaleString('fr-FR');
   return (
-    <Workspace kicker="Portefeuille" title="Demander un retrait" intro={`Paiement SasPay vers Mobile Money · frais ORACLYS ${WITHDRAWAL_CONFIG.feePercent}% · frais SasPay déduits du montant reçu`}>
+    <Workspace kicker="Portefeuille" title="Demander un retrait" intro={WITHDRAWAL_TERMS}>
+      <p className="mb-5 border-l-2 border-warning pl-3 text-sm leading-relaxed">{WITHDRAWAL_BUDGET_NOTICE}</p>
       <section aria-label="Soldes" className="mb-8 grid grid-cols-1 divide-y divide-border rounded-md border border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {!isCapped && <div className="p-4"><p className="text-xs text-muted-foreground">Portefeuille principal</p><p className="num mt-1 font-display text-xl font-semibold">{formatCurrency(mainWallet)}</p></div>}
-        {!isCapped && <div className="p-4"><p className="text-xs text-muted-foreground">Solde du compte</p><p className="num mt-1 font-display text-xl font-semibold">{formatCurrency(balance)}</p></div>}
+        <div className="p-4"><p className="text-xs text-muted-foreground">Solde du compte</p><p className="num mt-1 font-display text-xl font-semibold">{formatCurrency(balance)}</p></div>
+        <div className="p-4">
+          <p className="text-xs text-muted-foreground">Revenus cumulés</p>
+          <p className="num mt-1 font-display text-xl font-semibold">{formatCurrency(earned)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">Historique des gains, y compris ceux déjà dépensés ou retirés.</p>
+        </div>
         <div className="bg-secondary/40 p-4">
-          <p className="text-xs text-muted-foreground">Solde réel retirable</p>
-          <p className="num mt-1 font-display text-xl font-semibold text-primary">{formatCurrency(availableBalance)}</p>
-          {unspentGift > 0 && <p className="mt-1 text-[11px] text-muted-foreground">Cadeaux non dépensés : {formatCurrency(unspentGift)}, réservés aux équipements et non retirables.</p>}
+          <p className="text-xs text-muted-foreground">Retirable avant frais</p>
+          <p className="num mt-1 font-display text-xl font-semibold text-primary">{withdrawable !== null ? formatCurrency(withdrawable) : withdrawal.loading ? 'Vérification…' : 'Indisponible'}</p>
+          {withdrawable === null && !withdrawal.loading && <button type="button" className="mt-2 text-sm underline" onClick={withdrawal.retry}>Réessayer</button>}
+          {unspentGift > 0 && <p className="mt-1 text-[11px] text-muted-foreground">Cadeaux non dépensés · {formatCurrency(unspentGift)}, réservés aux équipements et non retirables.</p>}
           {withdrawable !== null && withdrawable < Math.max(balance - unspentGift, 0) && <p className="mt-1 text-[11px] text-muted-foreground">Les crédits administrateur restent non retirables, sauf autorisation explicite. Vos commissions éligibles et vos fonds personnels restent pris en compte.</p>}
         </div>
       </section>
@@ -164,7 +171,7 @@ const Withdraw = () => {
         <div className="mb-4 max-w-xs">
           <label htmlFor="payout-country" className="mb-2 block text-sm font-medium">Pays de réception</label>
           <select id="payout-country" value={countries.some(c => c.code === selectedCountry?.code) ? selectedCountry?.code : ''} onChange={(event) => { setPayoutCountry(event.target.value); setSelectedOperator(''); setPhone(''); }} className={fieldClass}>
-            <option value="" disabled>{coverage.isLoading ? 'Vérification…' : 'Choisir un pays'}</option>
+            <option value="" disabled>{coverage.isLoading ? 'Vérification…' : countries.length ? 'Choisir un pays' : 'Aucun autre pays disponible'}</option>
             {countries.map(country => <option key={country.code} value={country.code}>{country.flag} {country.name}</option>)}
           </select>
         </div>
@@ -211,7 +218,7 @@ const Withdraw = () => {
               <LedgerRow label={`Frais ORACLYS (${WITHDRAWAL_CONFIG.feePercent}%)`} value={`−${formatCurrency(numAmount >= WITHDRAWAL_CONFIG.minAmount ? feeAmount : 0)}`} tone="neg" />
               <LedgerRow label="Montant envoyé à SasPay" value={formatCurrency(numAmount >= WITHDRAWAL_CONFIG.minAmount ? netAmount : 0)} />
               <LedgerRow label="Frais SasPay estimés (déduits)" value={quoteQuery.data ? `−${formatCurrency(quoteQuery.data.fee)}` : '—'} tone="neg" />
-              <LedgerRow label="Vous recevrez environ" value={formatCurrency(quoteQuery.data?.recipientAmount ?? 0)} strong />
+              <LedgerRow label="Vous recevrez environ" value={quoteQuery.isSuccess && quoteQuery.data?.feeChargeMode === 'DEDUCTED' ? formatCurrency(quoteQuery.data.recipientAmount) : '—'} strong />
             </div>
             <Button type="submit" disabled={isLoading || !canSubmit} className="btn-primary mt-5 w-full !py-3.5">
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUpCircle className="h-4 w-4" />}

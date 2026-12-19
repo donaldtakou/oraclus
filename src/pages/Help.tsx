@@ -4,23 +4,25 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { ChevronDown, CircleHelp, UsersRound } from 'lucide-react';
 import { Workspace } from '@/components/app/Workspace';
-import { COMMISSION_RATES, WITHDRAWAL_CONFIG } from '@/lib/userLevels';
+import { COMMISSION_RATES, WITHDRAWAL_TERMS, WITHDRAWAL_BUDGET_NOTICE } from '@/lib/userLevels';
 import BottomNavigation from '@/components/BottomNavigation';
 
 const Help = () => {
-  const { registrationCountries } = useSasPayCoverage();
+  const { paymentCountries } = useSasPayCoverage();
   const { user, profile } = useAuth();
   const [params] = useSearchParams();
   const [openFaq, setOpenFaq] = useState<number | null>(params.get('topic') === 'password' ? 0 : null);
 
   const faqs = [
     { question: 'J’ai oublié mon mot de passe. Que faire ?', answer: 'Si votre compte est encore ouvert sur un autre appareil et que vous connaissez votre mot de passe actuel, modifiez-le dans Profil puis Sécurité. Sinon, demandez au service client la procédure de récupération. Ne publiez jamais votre numéro, votre mot de passe ou un code SMS dans un groupe.' },
-    { question: 'Pourquoi mon numéro est-il refusé ?', answer: 'Pour vous connecter, utilisez le numéro enregistré, avec ou sans indicatif. Pour une inscription, vérifiez le pays et le format affiché. Si les réseaux sont indisponibles, les inscriptions sont suspendues jusqu’à leur rétablissement.' },
+    { question: 'Pourquoi mon numéro est-il refusé ?', answer: 'Pour vous connecter, utilisez le numéro enregistré, avec ou sans indicatif. Pour une inscription, vérifiez le pays et le format affiché. Si le serveur refuse un numéro au bon format, contactez l’assistance. L’inscription nécessite un pays pour lequel SasPay confirme le dépôt et le retrait en production.' },
     { question: 'Comment faire un dépôt ?', answer: 'Dans Dépôt, saisissez au moins 2 000 FCFA et votre numéro Mobile Money. Choisissez le réseau et confirmez sur la page de paiement SasPay.' },
+    { question: 'Comment activer un robot de trading ?', answer: 'Dans Robots, choisissez un scénario et activez la simulation gratuite. Dans Tâches, lancez le robot avant minuit UTC pour analyser la séance de la veille. Le quiz de Noël est facultatif et indépendant. Chaque jour validé donne 5 % du capital fictif initial en points. Les jours manqués ne sont pas rattrapés. Le cycle dure 365 jours, activation incluse. Retrouvez le détail dans Actifs sur le même navigateur. Aucun ordre réel et aucun retrait de points.' },
+    { question: 'Puis-je retirer mes points de Noël ?', answer: 'Les points ne sont pas convertibles en FCFA et ne complètent pas le montant minimum de retrait. Du 1er au 25 décembre inclus, un quiz facultatif propose 5 à 10 questions par jour. Un seul tirage de 100 à 300 points est enregistré par jour sur ce navigateur.' },
     { question: 'Comment fonctionnent les équipements ?', answer: 'Consultez le prix, la durée et le revenu quotidien indiqués sur chaque plan avant de confirmer votre achat.' },
     { question: 'Comment fonctionne le parrainage ?', answer: `Partagez votre lien depuis la page Équipe. Les taux de commission sur les dépôts éligibles sont de ${COMMISSION_RATES.level1} %, ${COMMISSION_RATES.level2} % et ${COMMISSION_RATES.level3} % selon le niveau.` },
-    { question: 'Quelles sont les conditions de retrait ?', answer: `Retrait minimum ${WITHDRAWAL_CONFIG.minAmount.toLocaleString('fr-FR')} FCFA. Les frais SasPay déduits du montant reçu s’ajoutent aux frais ORACLYS de ${WITHDRAWAL_CONFIG.feePercent} %.` },
-    { question: 'Quels pays sont éligibles ?', answer: registrationCountries.length ? registrationCountries.map(c => `${c.flag} ${c.name}`).join(' · ') + '. Les réseaux disponibles dépendent du montant et de l’opération.' : 'La liste des pays est momentanément indisponible.' },
+    { question: 'Quelles sont les conditions de retrait ?', answer: WITHDRAWAL_TERMS + ' ' + WITHDRAWAL_BUDGET_NOTICE },
+    { question: 'Où peut-on effectuer des paiements ?', answer: paymentCountries.length ? paymentCountries.map(c => `${c.flag} ${c.name}`).join(' · ') + '. Les réseaux disponibles dépendent du montant et de l’opération.' : 'La liste des réseaux Mobile Money est momentanément indisponible.' },
   ];
 
   const contacts = [

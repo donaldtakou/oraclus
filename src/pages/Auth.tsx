@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, CircleHelp, Eye, EyeOff, LockKeyhole, Phone, RefreshCw, Ticket } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleCheck, CircleHelp, Eye, EyeOff, LockKeyhole, Phone, Ticket } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useSasPayCoverage, previewOnly } from '@/hooks/useSasPayCoverage';
+import { useRegistrationCountries, previewOnly } from '@/hooks/useSasPayCoverage';
 import { detectCountry } from '@/lib/countries';
 import { useAuth } from '@/hooks/useAuth';
 import { accountDestination, authMessage, passwordIssue } from '@/lib/auth-form';
@@ -51,16 +51,16 @@ export default function Auth() {
   const [chosenCountry, setChosenCountry] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const coverage = useSasPayCoverage(register && !user);
-  const countries = coverage.registrationCountries;
-  const country = countries.find(c => c.code === chosenCountry) ?? (countries.length ? detectCountry(countries) : undefined);
+  const { choices, unavailable, retry, checking } = useRegistrationCountries(register && !user);
+  const country = chosenCountry ? choices.find(c => c.code === chosenCountry) : detectCountry(choices);
   const check = register && country && phone.trim() ? validateRegistrationPhone(phone, country.code) : null;
-  const phoneError = check?.isValid === false ? check.error : null;
-  const unavailable = register && !country;
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const phoneError = phoneTouched && check?.isValid === false ? check.error : null;
 
   useEffect(() => {
     setError('');
     setReferral(invite);
+    setPhoneTouched(false);
   }, [invite, register]);
 
   useEffect(() => {
@@ -77,12 +77,13 @@ export default function Auth() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting || unavailable || previewOnly || sessionError) return;
+    if (submitting || previewOnly || sessionError) return;
     const values = new FormData(event.currentTarget);
     const password = String(values.get('password') ?? '');
     if (!phone.trim()) { setError('Saisissez votre numéro de téléphone.'); return; }
     if (register) {
-      if (!country || !check?.isValid) { document.getElementById('auth-phone')?.focus(); return; }
+      if (checking || !country) { setError('Vérifiez votre pays de résidence.'); return; }
+      if (!check?.isValid) { setPhoneTouched(true); document.getElementById('auth-phone')?.focus(); return; }
       const issue = passwordIssue(password);
       if (issue) { setError(issue); return; }
       if (password !== values.get('confirmation')) { setError('Les mots de passe ne correspondent pas.'); return; }
@@ -90,7 +91,7 @@ export default function Auth() {
     setSubmitting(true);
     setError('');
     try {
-      const result = register && country
+      const result = register
         ? await signUp(phone, password, check?.isValid ? check.nationalNumber : phone, country.code, referral)
         : await signIn(phone, password);
       if (result.error) setError(authMessage(result.error, register));
@@ -102,16 +103,16 @@ export default function Auth() {
   return (
     <main className="min-h-dvh bg-background lg:grid lg:grid-cols-[minmax(520px,1fr)_1fr]">
       <div className="flex min-h-dvh flex-col px-5 sm:px-10 lg:px-12">
-        <header className="flex min-h-20 items-center justify-between gap-3 border-b border-border">
+        <header className="flex min-h-16 items-center justify-between gap-3 border-b border-border">
           <Link to="/" aria-label="Accueil ORACLYS"><Logo size="sm" /></Link>
           <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground" to="/"><ArrowLeft size={16} />Accueil</Link>
         </header>
-        <section className="mx-auto flex w-full max-w-[430px] flex-1 flex-col justify-center py-9 sm:py-12">
-          <h1 className="font-display text-[32px] font-bold leading-tight tracking-tight sm:text-[38px]">{register ? 'Créer un compte' : 'Mon espace'}</h1>
+        <section className="mx-auto flex w-full max-w-[448px] flex-1 flex-col justify-center py-6">
+          <h1 className="font-display text-[28px] font-bold leading-tight tracking-tight sm:text-[34px]">{register ? 'Créer un compte' : 'Mon espace'}</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            {register ? 'Utilisez le numéro associé à votre compte Mobile Money.' : 'Connectez-vous avec votre numéro de téléphone.'}
+            {register ? 'Votre numéro de mobile servira à vous connecter.' : 'Connectez-vous avec votre numéro de téléphone.'}
           </p>
-          <div className="mb-6 mt-6 grid grid-cols-2 border-b border-border">
+          <div className="mb-5 mt-3 grid grid-cols-2 border-b border-border">
             {(['login', 'register'] as const).map(mode => {
               const active = register === (mode === 'register');
               return <button key={mode} type="button" disabled={submitting} aria-pressed={active} onClick={() => switchMode(mode)}
@@ -122,57 +123,63 @@ export default function Auth() {
           </div>
           {loading ? <p role="status">Vérification de la session…</p> : sessionError ? (
             <div role="alert"><p>Impossible de vérifier votre session.</p><button className="btn-ghost mt-4" onClick={() => window.location.reload()}>Recharger</button></div>
-          ) : unavailable ? (
-            <div role="status" className="space-y-4">
-              {coverage.isFetching ? <p className="flex items-center gap-2 text-sm"><RefreshCw className="animate-spin" size={16} />Vérification des pays disponibles…</p> : (
-                <>
-                  <h2 className="text-xl">Inscriptions temporairement suspendues</h2>
-                  <p className="text-sm leading-relaxed text-muted-foreground">Nous ne pouvons pas confirmer les réseaux Mobile Money disponibles. Réessayez plus tard. Si vous avez déjà un compte, vous pouvez vous connecter.</p>
-                  {invite && <p className="text-sm">Votre code de parrainage est conservé dans ce lien.</p>}
-                  <button className="btn-primary min-h-12 w-full gap-2" onClick={() => void coverage.refetch()}><RefreshCw size={16} />Réessayer</button>
-                </>
-              )}
-              <button type="button" onClick={() => switchMode('login')} className="btn-ghost min-h-12 w-full">Retour à la connexion</button>
+          ) : register && !choices.length && checking ? (
+            <p role="status" className="text-sm">Vérification des pays et réseaux en production…</p>
+          ) : register && !choices.length ? (
+            <div role="alert">
+              <p className="text-sm leading-relaxed">{unavailable ? 'SasPay ne confirme aucun réseau de production disponible. Les nouvelles inscriptions sont en pause.' : 'Aucun pays ne permet actuellement l’inscription avec dépôt et retrait Mobile Money.'} Les comptes existants restent accessibles.</p>
+              {invite && <p className="mt-2 text-xs">Votre invitation est conservée dans ce lien.</p>}
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button type="button" onClick={() => void retry()} className="btn-ghost">Réessayer</button>
+                <button type="button" onClick={() => switchMode('login')} className="btn-primary">Se connecter</button>
+              </div>
             </div>
           ) : (
             <form onSubmit={submit} onChange={() => setError('')} aria-busy={submitting}>
-              <fieldset disabled={submitting || previewOnly} className="min-w-0 space-y-5">
+              <fieldset disabled={submitting || previewOnly} className="min-w-0 space-y-4">
                 {previewOnly && <p role="status" className="text-sm">Aperçu local. Configurez Supabase pour accéder à votre compte.</p>}
-                {register && country && <div>
+                {register && <div>
                   <label htmlFor="auth-country" className={label}>Pays de résidence</label>
-                  <select id="auth-country" className="h-12 w-full rounded-md border border-foreground/25 bg-card px-3 text-base" value={country.code}
-                    onChange={event => setChosenCountry(event.target.value)}>
-                    {countries.map(c => <option key={c.code} value={c.code}>{c.name} ({c.phoneCode})</option>)}
+                  <select id="auth-country" required className="h-12 w-full rounded-md border border-foreground/25 bg-card px-3 text-base" value={country?.code ?? ''}
+                    onChange={event => { setChosenCountry(event.target.value); setPhoneTouched(false); }}>
+                    {!country && <option disabled value="">Sélectionnez un pays disponible</option>}
+                    {choices.map(c => <option key={c.code} value={c.code}>{c.name} ({c.phoneCode})</option>)}
                   </select>
                 </div>}
                 <div>
                   <label htmlFor="auth-phone" className={label}>Numéro de téléphone</label>
                   <div className={field}>
                     <Phone aria-hidden className="h-[18px] w-[18px] text-muted-foreground" />
-                    {register && <span className="border-r border-border pr-3 text-sm font-semibold">{country?.phoneCode}</span>}
+                    {register && country && !/^(\+|00)/.test(phone.trim()) && <span className="border-r border-border pr-3 text-sm font-semibold">{country.phoneCode}</span>}
                     <input id="auth-phone" type="tel" name="phone" autoComplete={register ? 'tel-national' : 'username'} value={phone}
-                      onChange={event => setPhone(event.target.value)} className={input} placeholder={register ? country?.phoneExample : 'Numéro local ou international'}
+                      onBlur={() => setPhoneTouched(true)} onChange={event => {
+                        if (register && country) setChosenCountry(country.code);
+                        setPhone(event.target.value);
+                      }} className={input} placeholder={register ? country?.phoneExample : 'Numéro local ou international'}
                       required aria-invalid={!!phoneError} aria-describedby={phoneError ? 'phone-error' : undefined} />
+                    {check?.isValid && <CircleCheck size={18} className="text-success" aria-label="Format valide" />}
                   </div>
                   {phoneError && <p id="phone-error" className="mt-2 text-sm text-accent">{phoneError}</p>}
                 </div>
                 <PasswordField key={register ? 'new' : 'existing'} register={register} />
                 {register && <>
                   <PasswordField register confirm />
-                  <div>
-                    <label className={label} htmlFor="auth-referral">Code de parrainage <span className="font-normal text-muted-foreground">(facultatif)</span></label>
+                  <details open={!!invite}>
+                    <summary className="cursor-pointer py-1 text-sm font-medium">Code de parrainage <span className="font-normal text-muted-foreground">(facultatif)</span></summary>
+                    <label className="sr-only" htmlFor="auth-referral">Code de parrainage</label>
                     <div className={field}>
                       <Ticket aria-hidden size={18} className="text-muted-foreground" />
                       <input id="auth-referral" value={referral} onChange={event => setReferral(event.target.value.toUpperCase())}
                         autoComplete="off" className={input} placeholder="Votre code d’invitation" />
                     </div>
-                  </div>
+                  </details>
                 </>}
                 {error && <p role="alert" className="border-l-2 border-primary pl-3 text-sm text-accent">{error}</p>}
-                <button type="submit" className="btn-primary min-h-[50px] w-full gap-2 text-base">
-                  {submitting ? 'Veuillez patienter…' : register ? 'Créer mon compte' : 'Se connecter'}
+                <button type="submit" disabled={register && checking} className="btn-primary min-h-[50px] w-full gap-2 text-base">
+                  {submitting ? 'Veuillez patienter…' : register && checking ? 'Vérification des pays…' : register ? 'Créer mon compte' : 'Se connecter'}
                   {!submitting && <ArrowRight size={18} />}
                 </button>
+
               </fieldset>
             </form>
           )}

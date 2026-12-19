@@ -13,7 +13,8 @@ export function authMessage(error: Error, register: boolean) {
     return 'Connexion au serveur impossible. Vérifiez votre réseau et réessayez.';
   }
   if (register) {
-    if (/^(Vérification du parrainage|Code de parrainage|Ce numéro|Inscription non confirmée|Numéro de téléphone)/.test(error.message)) return error.message;
+    if (/^(Vérification du (parrainage|numéro)|Code de parrainage|Ce numéro|Ce format de numéro|Profil incomplet|Inscription non confirmée|Numéro de téléphone)/.test(error.message)) return error.message;
+    if (code === 'signup_disabled') return 'Le serveur a suspendu les nouvelles inscriptions. Réessayez plus tard.';
     if (code === 'weak_password' || /weak|password should/i.test(error.message)) return 'Choisissez un mot de passe plus difficile à deviner.';
     return 'Inscription impossible pour le moment. Réessayez ou contactez le service client.';
   }

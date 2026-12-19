@@ -26,7 +26,7 @@ export default function Coupons() {
           <p className="num my-4 text-3xl font-bold">{profile?.gift_balance == null ? 'Indisponible' : formatCurrency(profile.gift_balance)}</p>
           <div className="flex flex-wrap gap-3">
             <Link className="btn-primary" to="/redeem">Échanger un code</Link>
-            <Link className="inline-flex items-center px-3 py-2 text-sm font-semibold hover:underline" to="/plans">Voir les équipements →</Link>
+            <Link className="inline-flex items-center px-3 py-2 text-sm font-semibold hover:underline" to="/equipements">Voir les équipements →</Link>
           </div>
         </section>
         <h2 className="mb-3 mt-8 text-lg">Historique des codes utilisés</h2>

@@ -1,4 +1,4 @@
-import type { MarketCandle } from '@/hooks/useLiveMarket';
+import type { MarketCandle } from '@/lib/market';
 
 export type PaperSignal = 'BUY' | 'SELL' | 'WAIT';
 

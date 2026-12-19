@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Users, Landmark, Wallet, Percent, Send, ShieldCheck } from 'lucide-react';
 import BottomNavigation from '@/components/BottomNavigation';
 import { Workspace } from '@/components/app/Workspace';
-import { COMMISSION_RATES, WITHDRAWAL_CONFIG, DEPOSIT_MIN } from '@/lib/userLevels';
+import { COMMISSION_RATES, WITHDRAWAL_CONFIG, DEPOSIT_MIN, WITHDRAWAL_TERMS, WITHDRAWAL_BUDGET_NOTICE } from '@/lib/userLevels';
 import { formatCurrency } from '@/lib/plans';
 import { photos } from '@/lib/photos';
 import { cn } from '@/lib/utils';
@@ -11,17 +11,17 @@ import { cn } from '@/lib/utils';
 const rules = [
   {
     title: 'Commissions de parrainage',
-    text: `Invitez vos amis et gagnez ${COMMISSION_RATES.level1} %, ${COMMISSION_RATES.level2} % et ${COMMISSION_RATES.level3} % sur 3 niveaux.`,
+    text: `Les taux de parrainage sur les dépôts éligibles sont de ${COMMISSION_RATES.level1} %, ${COMMISSION_RATES.level2} % et ${COMMISSION_RATES.level3} % sur 3 niveaux.`,
     icon: Users,
   },
   {
     title: 'Retraits Mobile Money',
-    text: `Retrait minimum ${formatCurrency(WITHDRAWAL_CONFIG.minAmount)}. Les frais ORACLYS et les frais SasPay estimés sont affichés avant confirmation.`,
+    text: WITHDRAWAL_TERMS,
     icon: Wallet,
   },
   {
-    title: 'Gestion des risques',
-    text: `Chaque transaction est examinée et contrôlée afin de garantir la sécurité et la conformité de vos fonds.`,
+    title: 'Délais et limites de retrait',
+    text: WITHDRAWAL_BUDGET_NOTICE,
     icon: ShieldCheck,
   },
 ];
@@ -34,13 +34,13 @@ const facts = [
 ];
 
 const About = () => {
-  const { registrationCountries } = useSasPayCoverage();
+  const { paymentCountries } = useSasPayCoverage();
   const [tab, setTab] = useState<'earn' | 'about'>('earn');
   return (
     <>
-      <Workspace kicker="À propos" title="Gagner avec ORACLYS" intro="Revenus quotidiens, parrainage et sécurité : les règles de la plateforme en un coup d'œil.">
+      <Workspace kicker="À propos" title="Fonctionnement d’ORACLYS" intro="Consultez les frais, les conditions de retrait et les règles de parrainage.">
         <div role="tablist" className="mb-8 flex border-b border-border">
-          {([['earn', 'Comment gagner'], ['about', 'À propos de nous']] as const).map(([key, label]) => (
+          {([['earn', 'Frais et conditions'], ['about', 'À propos de nous']] as const).map(([key, label]) => (
             <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
               className={cn('-mb-px border-b-2 px-4 pb-3 text-sm font-semibold', tab === key ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>{label}</button>
           ))}
@@ -77,12 +77,13 @@ const About = () => {
             </figure>
             <div>
               <div className="space-y-4 leading-relaxed text-muted-foreground">
-                <p>ORACLYS est une plateforme d'investissement en équipements technologiques avec dépôts et retraits par Mobile Money. {registrationCountries.length > 0 && `Pays disponibles · ${registrationCountries.map(c => c.name).join(', ')}.`}</p>
-                <p>Chaque produit acheté génère un revenu quotidien pendant toute sa période de validité. Les gains sont crédités automatiquement et restent retirables à tout moment.</p>
-                <p>Notre équipe de gestion des risques contrôle chaque transaction afin de garantir la sécurité, la transparence et la conformité de vos fonds.</p>
+                <p>ORACLYS propose un suivi des marchés et un simulateur gratuit. Les points des exercices et du quiz de Noël ne sont pas convertibles en FCFA.</p>
+                <p>Les équipements du compte sont distincts des simulations. Les montants inscrits au compte ne prouvent pas l’exécution d’ordres sur une plateforme d’échange.</p>
+                <p>{paymentCountries.length ? `Pays avec dépôt et retrait disponibles · ${paymentCountries.map(c => c.name).join(', ')}.` : 'Aucun pays avec dépôt et retrait confirmés actuellement.'}</p>
+                <p>{WITHDRAWAL_BUDGET_NOTICE}</p>
               </div>
               <div className="mt-8 grid grid-cols-3 gap-px overflow-hidden rounded-sm border border-border bg-border">
-                {[{ k: registrationCountries.length || '—', v: 'Pays desservis' }, { k: '24/7', v: 'Accès au compte' }, { k: '100%', v: 'Mobile Money' }].map((x) => (
+                {[{ k: paymentCountries.length || '—', v: 'Pays desservis' }, { k: '24/7', v: 'Accès au compte' }, { k: 'SasPay', v: 'Mobile Money' }].map((x) => (
                   <div key={x.v} className="bg-card p-4"><p className="num font-display text-xl font-bold">{x.k}</p><p className="mt-0.5 text-xs text-muted-foreground">{x.v}</p></div>
                 ))}
               </div>

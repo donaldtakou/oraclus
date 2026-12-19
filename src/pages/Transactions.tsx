@@ -18,6 +18,11 @@ interface Transaction {
   details?: string;
 }
 
+function confirmed(tx: Transaction) {
+  return tx.status === 'completed' || (tx.type === 'investment' && tx.status === 'active');
+}
+const isIn = (type: Transaction['type']) => type === 'deposit' || type === 'commission';
+
 const Transactions = () => {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
@@ -38,7 +43,7 @@ const Transactions = () => {
         supabase.from('deposits').select('id, amount, status, created_at, phone_number').eq('user_id', user.id).order('created_at', { ascending: false }),
         readWithdrawalHistory(supabase, user.id),
         supabase.from('investments').select('id, amount, status, created_at, plan_id').eq('user_id', user.id).order('created_at', { ascending: false }),
-        supabase.from('commissions').select('id, amount, level, created_at').eq('referrer_id', user.id).order('created_at', { ascending: false }),
+        supabase.from('commissions').select('id, amount, level, status, created_at').eq('referrer_id', user.id).order('created_at', { ascending: false }),
       ]);
       const error = depositsRes.error ?? investmentsRes.error ?? commissionsRes.error;
       if (error) throw error;
@@ -47,7 +52,7 @@ const Transactions = () => {
         ...(depositsRes.data || []).map(d => ({ id: d.id, type: 'deposit' as const, amount: Number(d.amount), status: d.status, created_at: d.created_at, details: d.phone_number })),
         ...withdrawals.map(w => ({ id: w.id, type: 'withdrawal' as const, amount: Number(w.amount), status: w.status, created_at: w.created_at, details: w.saspay_recipient_estimate != null && w.saspay_fee_estimate != null ? `Bénéficiaire ≈ ${formatCurrency(Number(w.saspay_recipient_estimate))} · Frais SasPay estimés ${formatCurrency(Number(w.saspay_fee_estimate))}` : w.net_amount != null ? `Net ${formatCurrency(w.net_amount)}` : undefined })),
         ...(investmentsRes.data || []).map(i => ({ id: i.id, type: 'investment' as const, amount: Number(i.amount), status: i.status, created_at: i.created_at, details: 'Plan d\'investissement' })),
-        ...(commissionsRes.data || []).map(c => ({ id: c.id, type: 'commission' as const, amount: Number(c.amount), status: 'completed', created_at: c.created_at, details: `Niveau ${c.level}` })),
+        ...(commissionsRes.data || []).map(c => ({ id: c.id, type: 'commission' as const, amount: Number(c.amount), status: c.status, created_at: c.created_at, details: `Niveau ${c.level}` })),
       ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
       setTransactions(allTransactions);
@@ -64,9 +69,10 @@ const Transactions = () => {
 
   const filteredTransactions = filter === 'all' ? transactions : transactions.filter(t => t.type === filter);
 
-  // Summary
-  const totalIn = filteredTransactions.filter(t => t.type === 'deposit' || t.type === 'commission').reduce((s, t) => s + t.amount, 0);
-  const totalOut = filteredTransactions.filter(t => t.type === 'withdrawal' || t.type === 'investment').reduce((s, t) => s + t.amount, 0);
+  // Summarise settled activity only. Pending requests can already reserve funds.
+  const settled = filteredTransactions.filter(confirmed);
+  const totalIn = settled.reduce((sum, t) => isIn(t.type) ? sum + t.amount : sum, 0);
+  const totalOut = settled.reduce((sum, t) => isIn(t.type) ? sum : sum + t.amount, 0);
 
   // Group by date
   const grouped = useMemo(() => {
@@ -97,9 +103,9 @@ const Transactions = () => {
   };
 
   const statusMeta: Record<string, [string, string]> = {
-    completed: ['Terminé', 'text-success'], pending: ['En cours', 'text-muted-foreground'], failed: ['Échoué', 'text-destructive'], active: ['Actif', 'text-foreground'],
+    completed: ['Terminé', 'text-success'], pending: ['En attente', 'text-muted-foreground'], processing: ['En cours', 'text-muted-foreground'],
+    refunded: ['Remboursé', 'text-muted-foreground'], cancelled: ['Annulé', 'text-muted-foreground'], failed: ['Échoué', 'text-destructive'], active: ['Actif', 'text-foreground'],
   };
-  const isIn = (t: string) => t === 'deposit' || t === 'commission';
   const net = totalIn - totalOut;
 
   if (loading) {
@@ -127,7 +133,7 @@ const Transactions = () => {
       ) : <div className="mx-auto max-w-6xl px-4 lg:px-8">
         <section className="border-b border-border py-8">
           <h1 className="font-display text-3xl font-bold sm:text-4xl">Historique des transactions</h1>
-          {/* Flow summary: proportional in/out bar */}
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Les totaux couvrent les opérations confirmées et les achats actifs du relevé affiché. Un retrait en attente peut déjà réduire le solde disponible.</p>
           <div className="mt-7 grid grid-cols-1 gap-6 sm:grid-cols-[1fr_auto] sm:items-end">
             <div>
               <div className="flex h-2 overflow-hidden bg-secondary">
@@ -139,7 +145,7 @@ const Transactions = () => {
                 <p><span className="mr-2 inline-block h-2 w-2 bg-primary" />Sorties <span className="num ml-1 font-semibold">{formatCurrency(totalOut)}</span></p>
               </div>
             </div>
-            <div className="sm:text-right"><p className="text-xs text-muted-foreground">Flux net</p><p className={`num font-display text-2xl font-semibold ${net >= 0 ? 'text-success' : 'text-destructive'}`}>{net >= 0 ? '+' : '−'}{formatCurrency(Math.abs(net))}</p></div>
+            <div className="sm:text-right"><p className="text-xs text-muted-foreground">Flux net confirmé</p><p className={`num font-display text-2xl font-semibold ${net >= 0 ? 'text-success' : 'text-destructive'}`}>{net >= 0 ? '+' : '−'}{formatCurrency(Math.abs(net))}</p></div>
           </div>
         </section>
 
@@ -165,17 +171,19 @@ const Transactions = () => {
               <tbody className="divide-y divide-border border-y border-border">
                 {group.items.map((tx) => {
                   const [label, tone] = statusMeta[tx.status] || [tx.status, 'text-muted-foreground'];
+                  const counted = confirmed(tx);
+                  const incoming = isIn(tx.type);
                   return (
                     <tr key={tx.type + tx.id}>
                       <td className="py-3 pr-3">
                         <div className="flex items-center gap-3">
-                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-sm ${isIn(tx.type) ? 'bg-success/10 text-success' : 'bg-secondary text-foreground'}`}>{isIn(tx.type) ? <ArrowDownRight className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}</span>
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-sm ${counted && incoming ? 'bg-success/10 text-success' : 'bg-secondary text-foreground'}`}>{incoming ? <ArrowDownRight className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}</span>
                           <div><p className="font-medium">{getLabel(tx.type)}</p><p className="num text-xs text-muted-foreground">{format(new Date(tx.created_at), 'dd MMM · HH:mm', { locale: fr })}<span className="sm:hidden"> · <span className={tone}>{label}</span></span></p></div>
                         </div>
                       </td>
                       <td className="hidden py-3 text-muted-foreground md:table-cell">{tx.details}</td>
                       <td className={`hidden py-3 sm:table-cell ${tone}`}>{label}</td>
-                      <td className={`num py-3 text-right font-medium ${isIn(tx.type) ? 'text-success' : ''}`}>{isIn(tx.type) ? '+' : '−'}{formatCurrency(tx.amount)}</td>
+                      <td className={`num py-3 text-right font-medium ${!counted ? 'text-muted-foreground' : incoming ? 'text-success' : ''}`}>{counted && (incoming ? '+' : '−')}{formatCurrency(tx.amount)}</td>
                     </tr>
                   );
                 })}

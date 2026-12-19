@@ -20,7 +20,8 @@ const groups = [
   { title: 'Activités', items: [
     { icon: ListChecks, label: 'Tâches quotidiennes', path: '/tasks' },
     { icon: Gift, label: 'Mes codes cadeaux', path: '/coupons' },
-    { icon: BookOpen, label: 'Catalogue des équipements', path: '/plans' },
+    { icon: BookOpen, label: 'Robots de trading · Simulation', path: '/plans' },
+    { icon: BookOpen, label: 'Catalogue des équipements', path: '/equipements' },
   ] },
   { title: 'Informations', items: [
     { icon: Building2, label: 'À propos et règles de la plateforme', path: '/about' },

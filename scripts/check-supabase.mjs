@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { loadEnv } from 'vite';
+import { SASPAY_NETWORKS, supportsSasPayCountry } from '../supabase/functions/_shared/payment-rules.ts';
 
 // Only public, read-only operations. Never print response bodies, keys or account data.
 const env = loadEnv('production', process.cwd(), 'VITE_SUPABASE_');
@@ -30,8 +31,8 @@ async function read(path, params) {
 
 async function check() {
   const auth = await read('/auth/v1/settings');
-  if (!auth.ok || !auth.data?.external?.email) {
-    console.error(`Authentification par e-mail indisponible (HTTP ${auth.status}).`);
+  if (!auth.ok || !auth.data?.external?.email || auth.data.disable_signup || !auth.data.mailer_autoconfirm) {
+    console.error(`Inscription par numéro indisponible. Vérifiez Auth, les inscriptions et la confirmation automatique (HTTP ${auth.status}).`);
     process.exitCode = 1;
     return;
   }
@@ -65,14 +66,21 @@ async function check() {
   }
   if (mismatches.length) console.warn('Exemples de numéros non validés par le serveur pour', mismatches.join(', '));
   const coverage = await read('/functions/v1/pawapay-check-availability', {});
-  const { provider, connected, environment, operators } = coverage.data ?? {};
-  const routes = Object.values(operators ?? {});
-  const available = coverage.ok && provider === 'saspay' && connected === true &&
-    ['production', 'sandbox'].includes(environment) && routes.some(op => op?.canDeposit) &&
-    routes.some(op => op?.payoutConfigured);
-  if (!available) console.warn('Couverture SasPay indisponible pour les inscriptions et les paiements.');
-  else console.log(`Couverture SasPay disponible en environnement ${environment}.`);
-  if (process.argv.includes('--strict') && (!quotes.ok || mismatches.length || !available)) process.exitCode = 1;
+  const { provider, connected, environment, maintenance, operators } = coverage.data ?? {};
+  const live = coverage.ok && provider === 'saspay' && connected === true &&
+    environment === 'production' && maintenance === false;
+  const enabled = Object.keys(SASPAY_NETWORKS).filter(code => {
+    if (!live || !supportsSasPayCountry(code)) return false;
+    const routes = Object.keys(SASPAY_NETWORKS[code]).map(key => operators?.[key]);
+    return routes.some(op => op?.canDeposit === true) &&
+      routes.some(op => op?.payoutConfigured === true && op.canPayout === true);
+  });
+  const eligible = enabled.filter(code => plans[code] && !mismatches.includes(code));
+  const available = enabled.length > 0;
+  console.log('SasPay · HTTP', coverage.status, '· connexion confirmée', connected === true, '· production confirmée', environment === 'production');
+  console.log('Pays avec dépôt et retrait confirmés', enabled.join(', ') || 'aucun');
+  console.log('Pays également validés pour l’inscription', eligible.join(', ') || 'aucun');
+  if (process.argv.includes('--strict') && (!quotes.ok || mismatches.length || !available || !eligible.length)) process.exitCode = 1;
 }
 
 check().catch(() => {

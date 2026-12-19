@@ -153,18 +153,18 @@ export function DashboardOverview() {
             <h2 className="font-semibold">SasPay · Mobile Money</h2>
             <button type="button" disabled={coverage.isFetching} onClick={() => coverage.refetch()} className="text-sm font-medium text-primary">Actualiser</button>
           </div>
-          {coverage.isLoading ? <p>Vérification des réseaux…</p> : coverage.isError || !coverage.data ? (
+          {coverage.isLoading ? <p>Vérification des réseaux…</p> : coverage.isError || coverage.isPaused || !coverage.data ? (
             <p className="text-sm text-destructive">Connexion SasPay indisponible. Vérifiez la configuration du serveur.</p>
           ) : <>
             <p className="text-sm text-muted-foreground">
-              {coverage.data.environment === 'production' ? 'Production' : 'Environnement de test'} · {coverage.data.maintenance ? 'Envois suspendus' : 'Envois autorisés'} · {coverage.registrationCountries.length} pays ouverts à l’inscription
+              Production · {coverage.data.maintenance ? 'Envois suspendus' : 'Envois autorisés'} · {coverage.paymentCountries.length} pays avec dépôt et retrait actifs
             </p>
             <div className="divide-y divide-border text-sm">
-              {coverage.registrationCountries.map(c => (
+              {coverage.paymentCountries.map(c => (
                 <div key={c.code} className="grid gap-1 py-2 sm:grid-cols-3 sm:gap-4">
                   <span className="font-medium">{c.name} · {c.currency}</span>
                   <span>Dépôt · {c.operators.filter(o => coverage.operators?.[o.code]?.canDeposit).map(o => o.name).join(', ')}</span>
-                  <span>Retrait · {c.operators.filter(o => coverage.operators?.[o.code]?.payoutConfigured).map(o => o.name).join(', ')}</span>
+                  <span>Retrait · {c.operators.filter(o => coverage.operators?.[o.code]?.payoutConfigured && coverage.operators[o.code].canPayout).map(o => o.name).join(', ')}</span>
                 </div>
               ))}
             </div>

@@ -1,143 +1,55 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Bot, Boxes, ClipboardCheck, ArrowRight } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import PublicHeader from '@/components/PublicHeader';
 import BottomNavigation from '@/components/BottomNavigation';
-import { formatCurrency } from '@/lib/plans';
-import { supabase } from '@/integrations/supabase/client';
+import RobotCatalog from '@/components/robots/RobotCatalog';
+import RobotTasks from '@/components/robots/RobotTasks';
+import RobotAssets from '@/components/robots/RobotAssets';
 import { useAuth } from '@/hooks/useAuth';
-import { toast } from 'sonner';
-import Logo from '@/components/Logo';
-import PlanCard from '@/components/app/PlanCard';
 
-interface InvestmentPlan {
-  id: string;
-  name: string;
-  symbol: string;
-  atomic_number: number;
-  min_amount: number;
-  daily_return_rate: number;
-  duration_days: number;
-  description?: string | null;
-  is_active?: boolean;
-  is_one_time?: boolean;
-}
+const sections = [
+  { path: '/plans', label: 'Robots', icon: Bot },
+  { path: '/tasks', label: 'Tâches', icon: ClipboardCheck },
+  { path: '/investments', label: 'Actifs', icon: Boxes },
+];
 
-const Plans = () => {
-  const navigate = useNavigate();
-  const { user, profile, refreshProfile } = useAuth();
-  const [plans, setPlans] = useState<InvestmentPlan[]>([]);
-  const [ownedPlanIds, setOwnedPlanIds] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState(true);
-  const [purchasing, setPurchasing] = useState<string | null>(null);
-
-  const fetchPlans = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('investment_plans')
-      .select('*')
-      .order('min_amount', { ascending: true });
-
-    if (error) {
-      toast.error('Erreur lors du chargement des plans');
-      setLoading(false);
-      return;
-    }
-    setPlans((data as unknown as InvestmentPlan[]) || []);
-
-    if (user) {
-      const { data: invs } = await supabase.from('investments').select('plan_id').eq('user_id', user.id);
-      setOwnedPlanIds(new Set((invs || []).map((i) => i.plan_id as string)));
-    }
-    setLoading(false);
-  }, [user]);
-
-  useEffect(() => { void fetchPlans(); }, [fetchPlans]);
-
-  const handlePurchase = async (plan: InvestmentPlan) => {
-    if (!user || !profile) { toast.error('Veuillez vous connecter'); return; }
-    const currentBalance = Number(profile.balance);
-    if (currentBalance < plan.min_amount) {
-      toast.error(`Solde insuffisant. Il faut ${formatCurrency(plan.min_amount)}`);
-      navigate('/deposit');
-      return;
-    }
-    if (plan.is_one_time && ownedPlanIds.has(plan.id)) {
-      toast.error('Ce plan est limité à un achat unique par utilisateur.');
-      return;
-    }
-
-    try {
-      const { data: usable } = await supabase.rpc('get_balance_without_commissions', { p_user_id: user.id });
-      if ((Number(usable) || 0) < plan.min_amount) {
-        toast.error("Les gains de parrainage ne peuvent pas servir à l'achat de plans.");
-        return;
-      }
-    } catch (err) { console.error(err); }
-
-    setPurchasing(plan.id);
-    try {
-      const { error: investError } = await supabase.rpc('purchase_investment' as never, { p_plan_id: plan.id } as never);
-      if (investError) throw investError;
-
-      await refreshProfile();
-      toast.success(`${plan.name} activé ! Revenus quotidiens à partir de demain.`);
-      navigate('/investments');
-    } catch (error) {
-      console.error(error);
-      toast.error("Erreur lors de l'achat du plan");
-    } finally { setPurchasing(null); }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
-    );
-  }
-
-  const balance = profile ? Number(profile.balance) : 0;
-
-  const rows = plans.map((plan) => {
-    const dailyReturn = Math.round(plan.min_amount * Number(plan.daily_return_rate) / 100);
-    const totalReturn = dailyReturn * plan.duration_days;
-    return {
-      plan, dailyReturn, totalReturn,
-      roi: Math.round((totalReturn / plan.min_amount) * 100),
-      isClosed: plan.is_active === false,
-      alreadyOwned: !!plan.is_one_time && ownedPlanIds.has(plan.id),
-      insufficient: balance < plan.min_amount,
-    };
-  });
+export default function Plans() {
+  const { pathname } = useLocation();
+  const { user } = useAuth();
   return (
-    <div className="min-h-screen bg-background pb-28">
-      <header className="border-b border-border">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 lg:px-8">
-          <Logo size="sm" />
-          <span className="num text-sm text-muted-foreground">Solde : <span className="font-semibold text-foreground">{formatCurrency(balance)}</span></span>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8">
-        <div className="rounded-xl bg-foreground p-5 text-background sm:p-7">
-          <p className="text-xs uppercase tracking-[0.2em] text-background/60">Catalogue · Machines de minage</p>
-          <h1 className="mt-2 font-display text-2xl font-bold sm:text-4xl">Robots de minage ORACLYS</h1>
-          <p className="mt-2 max-w-2xl text-sm text-background/70">Comparez les robots et leurs prix en FCFA. Les revenus de ces plans suivent les règles ORACLYS et ne sont pas des ordres passés sur une bourse. Votre solde : <span className="num font-semibold text-background">{formatCurrency(balance)}</span></p>
-        </div>
-        {rows.length === 0 ? (
-          <p className="mt-6 rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">Aucun plan disponible pour le moment.</p>
-        ) : (
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {rows.map((r, i) => (
-              <PlanCard key={r.plan.id} plan={r.plan} index={i}
-                state={r.isClosed ? 'closed' : r.alreadyOwned ? 'owned' : purchasing === r.plan.id ? 'busy' : 'open'}
-                insufficient={r.insufficient} onBuy={() => handlePurchase(r.plan)} />
-            ))}
+    <>
+      <PublicHeader />
+      <main className={`mx-auto max-w-6xl px-3 pt-4 sm:px-6 sm:pt-7 lg:px-8 ${user ? 'pb-28' : 'pb-10'}`}>
+        {pathname === '/plans' ? <header className="flex flex-wrap items-center justify-between gap-5 rounded-md bg-foreground p-5 text-background sm:p-7">
+          <div className="max-w-xl">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[hsl(var(--festive-gold))]">Simulation gratuite · 365 jours</p>
+            <h1 className="mt-2 text-[26px] leading-tight tracking-tight sm:text-3xl">Robots de trading</h1>
+            <p className="mt-2 text-sm leading-relaxed text-background/80">Choisissez un capital fictif. Lancez vos robots chaque jour avant minuit UTC pour analyser la séance de la veille. Aucun ordre réel ni prélèvement.</p>
           </div>
-        )}
-      </div>
-
-      <BottomNavigation />
-    </div>
+          <div className="max-w-xs border-l-2 border-[hsl(var(--festive-gold))] pl-4">
+            <p className="text-sm font-semibold"><span className="num mr-2 text-2xl">5 %</span>en points par jour validé</p>
+            <p className="mt-1 text-xs leading-relaxed text-background/75">Sur le capital initial, sans cumul d’intérêts. Jour manqué, zéro point. Les points ne sont pas retirables.</p>
+          </div>
+        </header> : <header className="rounded-md bg-foreground px-5 py-4 text-background">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[hsl(var(--festive-gold))]">Simulation gratuite · 365 jours</p>
+          <h1 className="mt-1 text-2xl">{pathname === '/tasks' ? 'Tâches du jour' : 'Mes actifs simulés'}</h1>
+          <p className="mt-1 text-sm text-background/80">Aucun ordre réel. Les points ne sont pas retirables.</p>
+        </header>}
+        <nav aria-label="Simulation" className="mb-5 mt-3 flex justify-between border-b border-border sm:justify-start sm:gap-5">
+          {sections.map(({ path, icon: Icon, label }) =>
+            <Link key={path} to={path === '/plans' ? path : path + '?mode=demo'} aria-current={pathname === path ? 'page' : undefined}
+              className={`-mb-px inline-flex min-h-12 items-center justify-center gap-1.5 border-b-2 px-2 text-sm font-semibold sm:px-4 ${path === pathname ? 'border-primary text-accent' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+              <Icon size={17} />{label}
+            </Link>)}
+        </nav>
+        {pathname === '/plans' ? <RobotCatalog /> : pathname === '/tasks' ? <RobotTasks /> : <RobotAssets />}
+        <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border py-4 text-xs text-muted-foreground">
+          <span>Progression {user ? 'de votre compte' : 'visiteur'} enregistrée uniquement sur ce navigateur.</span>
+          {user && pathname !== '/plans' && <Link className="inline-flex items-center gap-2 font-semibold text-accent" to={pathname}>
+            {pathname === '/tasks' ? 'Toutes mes tâches' : 'Tous mes actifs'} <ArrowRight size={15} /></Link>}
+        </footer>
+      </main>
+      {user && <BottomNavigation />}
+    </>
   );
-};
-
-export default Plans;
+}

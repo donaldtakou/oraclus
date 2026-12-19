@@ -2,26 +2,28 @@ import { useSasPayCoverage } from '@/hooks/useSasPayCoverage';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { ArrowRight, ArrowUpRight, ChartNoAxesCombined, Gift, Snowflake } from 'lucide-react';
+import PublicHeader from '@/components/PublicHeader';
+import ChristmasDecor from '@/components/ChristmasDecor';
 import Logo from '@/components/Logo';
 import { photos } from '@/lib/photos';
 import { isChristmasDay, isHolidaySeason } from '@/lib/seasonal';
 
 const figures = (count: number) => [
-  { value: '2 000 F', label: 'Dépôt minimum' },
-  { value: '3 niveaux', label: 'Programme de parrainage' },
-  { value: count ? `${count} pays` : 'FCFA', label: 'Zone Mobile Money' },
-  { value: '24/7', label: 'Suivi de compte' },
+  { value: '8 paires', label: 'Marché au comptant' },
+  { value: '365 jours', label: 'Durée de la simulation' },
+  { value: 'Minuit UTC', label: 'Fin de la séance' },
+  { value: count ? `${count} pays` : 'Non confirmé', label: 'Dépôt et retrait Mobile Money' },
 ];
 
 const steps = [
-  { n: '01', t: 'Déposez par Mobile Money', d: 'Choisissez un réseau disponible pour votre pays sur SasPay. Le montant est crédité dès la confirmation de l’opérateur.' },
-  { n: '02', t: 'Activez un Plan ORACLYS', d: 'Chaque plan indique son prix, son revenu quotidien et sa durée avant activation.' },
-  { n: '03', t: 'Suivez et retirez', d: 'Les revenus sont crédités chaque jour et retirables selon le calendrier de retrait.' },
+  { n: '01', t: 'Choisissez un robot', d: 'Huit scénarios utilisent un capital fictif de 3 000 à 2 000 000 FCFA. L’activation est gratuite.' },
+  { n: '02', t: 'Lancez la tâche du jour', d: 'Les robots analysent la séance de la veille. Lancez-les avant minuit UTC. Une journée manquée ne se rattrape pas.' },
+  { n: '03', t: 'Consultez vos actifs', d: 'Retrouvez vos points, les jours manqués et la variation historique de chaque paire. Les points restent séparés de votre solde.' },
 ];
 
 const Landing = () => {
   const navigate = useNavigate();
-  const { registrationCountries, isLoading } = useSasPayCoverage();
+  const { paymentCountries } = useSasPayCoverage();
   const { user } = useAuth();
   const go = (mode: 'register' | 'login') => {
     if (user) { navigate('/dashboard'); return; }
@@ -34,44 +36,31 @@ const Landing = () => {
 
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-50 border-b border-border bg-background">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 lg:px-8">
-          <Logo size="sm" />
-          <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
-            <a href="#plateforme" className="hover:text-foreground">Plateforme</a>
-            <a href="#fonctionnement" className="hover:text-foreground">Fonctionnement</a>
-            <button onClick={() => navigate('/market')} className="inline-flex items-center gap-1.5 hover:text-foreground"><ChartNoAxesCombined className="h-4 w-4" /> Marché</button>
-            <a href="#mobile" className="hover:text-foreground">Mobile Money</a>
-          </nav>
-          <div className="flex items-center gap-4">
-            {!user && registrationCountries.length > 0 && <button onClick={() => go('login')} className="hidden text-sm font-medium text-muted-foreground hover:text-foreground sm:block">Se connecter</button>}
-            <button onClick={() => go(registrationCountries.length ? 'register' : 'login')} className="btn-primary !px-4 !py-2">{user ? 'Mon compte' : registrationCountries.length ? 'Ouvrir un compte' : 'Connexion'}</button>
-          </div>
-        </div>
-      </header>
+      <ChristmasDecor />
+      <PublicHeader />
 
       {/* Editorial opening: text column + photograph, no overlay gradients */}
       <section className="border-b border-border">
         <div className="mx-auto grid grid-cols-1 max-w-7xl lg:grid-cols-12">
-          <div className="flex flex-col justify-center px-5 py-16 lg:col-span-6 lg:px-8 lg:py-28">
-            <p className="eyebrow text-[hsl(var(--festive-pine))]">{holidaySeason ? (christmasDay ? 'Joyeux Noël · Gestion de capital' : 'Édition de fin d’année · Gestion de capital') : 'Gestion de capital'}</p>
-            <h1 className="mt-5 font-display text-[40px] font-bold leading-[1.05] tracking-tight sm:text-6xl">
-              Votre capital, piloté avec précision.
+          <div className="flex flex-col justify-center px-5 py-10 lg:col-span-6 lg:px-8 lg:py-24">
+            <p className="eyebrow text-[hsl(var(--festive-pine))]">{holidaySeason ? (christmasDay ? 'Joyeux Noël · Simulateur de trading' : 'Édition de fin d’année · Simulateur de trading') : 'Simulateur de trading'}</p>
+            <h1 className="mt-4 font-display text-[36px] font-bold leading-[1.05] tracking-tight sm:text-6xl">
+              Explorez le marché avec huit robots de trading.
             </h1>
             <p className="mt-6 max-w-md text-base leading-relaxed text-muted-foreground">
-              Activez un Plan ORACLYS, suivez vos revenus jour après jour et gérez dépôts et retraits depuis votre téléphone.
+              Suivez les cours en direct et testez une séance de trading chaque jour avec un capital fictif. Aucun dépôt nécessaire.
             </p>
-            <div className="mt-10 flex flex-wrap items-center gap-6">
-              <button onClick={() => go('login')} className="btn-primary">{user ? 'Mon tableau de bord' : 'Se connecter'} <ArrowRight className="h-4 w-4" /></button>
-              {!user && <button onClick={() => go('register')} className="inline-flex items-center gap-1 text-sm font-semibold underline-offset-4 hover:underline">Créer un compte <ArrowUpRight className="h-4 w-4" /></button>}
+            <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <button onClick={() => go('register')} className="btn-primary">{user ? 'Mon tableau de bord' : 'Créer un compte'} <ArrowRight size={17} /></button>
+              {!user && <button onClick={() => go('login')} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold hover:underline">Se connecter <ArrowUpRight size={16} /></button>}
             </div>
-            {!user && !isLoading && !registrationCountries.length && <p className="mt-4 text-sm text-muted-foreground">Les inscriptions sont temporairement suspendues.</p>}
-            <button onClick={() => navigate('/market')} className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline">
-              <ChartNoAxesCombined className="h-4 w-4" /> Explorer le marché indicatif <ArrowRight className="h-4 w-4" />
-            </button>
+            <Link to={'/plans' + window.location.search} className="mt-6 inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-accent hover:underline">Essayer les robots gratuitement <ArrowRight size={16} /></Link>
+            <Link to={'/market' + window.location.search} className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-accent hover:underline">
+              <ChartNoAxesCombined size={18} /> Voir les cours crypto en direct <ArrowRight size={16} />
+            </Link>
           </div>
-          <figure className="relative h-[60vh] min-h-[380px] lg:col-span-6 lg:h-auto">
-            <img src={photos.skyline.src} alt={photos.skyline.alt} className="absolute inset-0 h-full w-full object-cover" />
+          <figure className="relative h-[36vh] min-h-[240px] lg:col-span-6 lg:h-auto">
+            <img src={photos.mobile.src} alt={photos.mobile.alt} className="absolute inset-0 h-full w-full object-cover" />
           </figure>
         </div>
       </section>
@@ -79,7 +68,7 @@ const Landing = () => {
       {holidaySeason && (
         <section className="border-b border-border bg-secondary/50">
           <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between lg:px-8">
-            <p className="flex items-center gap-2 text-sm font-medium"><Gift className="h-4 w-4 text-primary" /><Snowflake className="h-4 w-4 text-[hsl(var(--festive-pine))]" /> Les codes cadeaux de la saison sont à échanger dans votre espace. Les règles du programme restent affichées avant tout échange.</p>
+            <p className="flex items-center gap-2 text-sm font-medium"><Gift className="h-4 w-4 text-primary" /><Snowflake className="h-4 w-4 text-[hsl(var(--festive-pine))]" /> Un code cadeau pour les fêtes ? Échangez-le depuis votre compte.</p>
             <button onClick={() => navigate('/redeem')} className="shrink-0 text-sm font-semibold text-primary hover:underline">Découvrir les cadeaux <ArrowRight className="inline h-4 w-4" /></button>
           </div>
         </section>
@@ -87,10 +76,10 @@ const Landing = () => {
 
       <section id="plateforme" className="border-b border-border">
         <dl className="mx-auto grid max-w-7xl grid-cols-2 lg:grid-cols-4">
-          {figures(registrationCountries.length).map(({ value, label }, i) => (
+          {figures(paymentCountries.length).map(({ value, label }, i) => (
             <div key={label} className={`px-5 py-8 lg:px-8 ${i % 2 ? 'border-l border-border' : ''} ${i > 1 ? 'border-t border-border lg:border-t-0' : ''} ${i === 2 ? 'lg:border-l' : ''}`}>
               <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="num mt-2 font-display text-3xl font-semibold">{value}</dd>
+              <dd className="num mt-2 font-display text-xl font-semibold sm:text-2xl lg:text-3xl">{value}</dd>
             </div>
           ))}
         </dl>
@@ -100,7 +89,7 @@ const Landing = () => {
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <p className="eyebrow">Fonctionnement</p>
-            <h2 className="mt-4 font-display text-3xl font-bold leading-tight sm:text-4xl">Trois étapes, un seul portefeuille.</h2>
+            <h2 className="mt-4 font-display text-3xl font-bold leading-tight sm:text-4xl">Une séance par jour pendant un an.</h2>
           </div>
           <ol className="divide-y divide-border border-y border-border lg:col-span-8">
             {steps.map(({ n, t, d }) => (
@@ -116,13 +105,13 @@ const Landing = () => {
 
       <section className="grid grid-cols-1 border-y border-border md:grid-cols-2">
         <figure className="relative min-h-[320px]">
-          <img src={photos.excavator.src} alt={photos.excavator.alt} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={photos.skyline.src} alt={photos.skyline.alt} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
         </figure>
         <div className="px-5 py-16 lg:px-16 lg:py-24">
           <p className="eyebrow">Plans ORACLYS</p>
-          <h2 className="mt-4 font-display text-3xl font-bold leading-tight">Des plans adossés à des équipements concrets.</h2>
-          <p className="mt-5 max-w-md text-sm leading-relaxed text-muted-foreground">Chaque plan affiche clairement son prix d’entrée, son revenu journalier et sa durée. Aucune surprise après activation.</p>
-          <button onClick={() => navigate('/plans')} className="btn-ghost mt-8">Voir les plans <ArrowRight className="h-4 w-4" /></button>
+          <h2 className="mt-4 font-display text-3xl font-bold leading-tight">Essayez les robots pendant 365 jours.</h2>
+          <p className="mt-5 max-w-md text-sm leading-relaxed text-muted-foreground">Chaque journée validée rapporte 5 % du capital fictif initial en points non retirables. Les robots rejouent des données historiques sans passer d’ordre réel.</p>
+          <button onClick={() => navigate('/plans')} className="btn-ghost mt-8">Voir les robots <ArrowRight className="h-4 w-4" /></button>
         </div>
       </section>
 

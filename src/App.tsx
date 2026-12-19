@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import InstallPrompt from "@/components/InstallPrompt";
-import ChristmasDecor from "@/components/ChristmasDecor";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -14,6 +13,7 @@ const Landing = lazy(() => import("./pages/Landing"));
 const Auth = lazy(() => import("./pages/Auth"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Plans = lazy(() => import("./pages/Plans"));
+const EquipmentPlans = lazy(() => import("./pages/EquipmentPlans"));
 const Investments = lazy(() => import("./pages/Investments"));
 const Team = lazy(() => import("./pages/Team"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -30,7 +30,6 @@ const Withdraw = lazy(() => import("./pages/Withdraw"));
 const Positions = lazy(() => import("./pages/Positions"));
 const News = lazy(() => import("./pages/News"));
 const NewsArticle = lazy(() => import("./pages/NewsArticle"));
-const Quiz = lazy(() => import("./pages/Quiz"));
 const Tasks = lazy(() => import("./pages/Tasks"));
 const Redeem = lazy(() => import("./pages/Redeem"));
 const Coupons = lazy(() => import("./pages/Coupons"));
@@ -45,6 +44,12 @@ const Admin = lazy(() => import("./pages/Admin"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 import { Navigate, useParams, useLocation } from "react-router-dom";
 const RefRedirect = () => { const { code } = useParams(); return <Navigate to={`/auth?ref=${encodeURIComponent(code || '')}`} replace />; };
+
+// Only the isolated practice view is public. All account records stay behind the guard.
+function AccountOrSimulation({ children }: { children: React.ReactNode }) {
+  const { search } = useLocation();
+  return new URLSearchParams(search).get('mode') === 'demo' ? <Plans /> : <ProtectedRoute>{children}</ProtectedRoute>;
+}
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -66,7 +71,6 @@ const App = () => (
     <TooltipProvider>
       <AuthProvider>
         <Toaster />
-        <ChristmasDecor />
         <Sonner position="top-center" />
         <BrowserRouter>
           <InstallPrompt />
@@ -81,11 +85,12 @@ const App = () => (
             <Route path="/dashboard" element={
               <ProtectedRoute><Dashboard /></ProtectedRoute>
             } />
-            <Route path="/plans" element={
-              <ProtectedRoute><Plans /></ProtectedRoute>
+            <Route path="/plans" element={<Plans />} />
+            <Route path="/equipements" element={
+              <ProtectedRoute><EquipmentPlans /></ProtectedRoute>
             } />
             <Route path="/investments" element={
-              <ProtectedRoute><Investments /></ProtectedRoute>
+              <AccountOrSimulation><Investments /></AccountOrSimulation>
             } />
             <Route path="/team" element={
               <ProtectedRoute><Team /></ProtectedRoute>
@@ -123,7 +128,7 @@ const App = () => (
               <ProtectedRoute><Positions /></ProtectedRoute>
             } />
             <Route path="/tasks" element={
-              <ProtectedRoute><Tasks /></ProtectedRoute>
+              <AccountOrSimulation><Tasks /></AccountOrSimulation>
             } />
 
             <Route path="/news" element={
@@ -133,7 +138,7 @@ const App = () => (
               <ProtectedRoute><NewsArticle /></ProtectedRoute>
             } />
             <Route path="/quiz" element={
-              <ProtectedRoute><Quiz /></ProtectedRoute>
+              <ProtectedRoute><Navigate to="/tasks?quiz=1" replace /></ProtectedRoute>
             } />
             <Route path="/redeem" element={
               <ProtectedRoute><Redeem /></ProtectedRoute>

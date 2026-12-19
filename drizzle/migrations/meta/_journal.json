@@ -64,6 +64,13 @@
       "when": 1797768000001,
       "tag": "0008_saspay_registration_and_settlement",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797768000002,
+      "tag": "0009_registration_phone_preflight",
+      "breakpoints": true
     }
   ]
 }

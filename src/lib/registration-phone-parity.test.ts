@@ -6,6 +6,12 @@ import plans from './registration-phone-plans.json';
 import { validateRegistrationPhone } from './registration-phone';
 
 describe('Registration database and client parity', () => {
+  it('uses the same validator for public preflight and registration triggers', () => {
+    const sql = readFileSync('drizzle/migrations/0009_registration_phone_preflight.sql', 'utf8');
+    expect(sql).toContain('public.registration_phone_is_valid(p_country text, p_national text)');
+    expect(sql).toContain('SELECT public.validate_registration_phone(p_national, p_country)');
+    expect(sql).toContain('TO anon, authenticated, service_role');
+  });
   it('keeps the applied SQL numbering snapshot identical to the client snapshot', () => {
     const sql = readFileSync('drizzle/migrations/0008_saspay_registration_and_settlement.sql', 'utf8');
     const snapshot = sql.match(/jsonb_each\('([^']+)'::jsonb\)/)?.[1];

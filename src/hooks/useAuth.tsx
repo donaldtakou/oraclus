@@ -86,6 +86,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signUp = async (phone: string, password: string, fullName: string, countryCode: string, referralCode?: string) => {
     const check = validateRegistrationPhone(phone, countryCode);
     if (check.isValid === false) return { error: new Error(check.error) };
+    // Check the deployed plan before creating an identity. This RPC only validates format.
+    const validation = await supabase.rpc('registration_phone_is_valid', {
+      p_country: countryCode, p_national: check.nationalNumber,
+    });
+    if (validation.error || validation.data == null) {
+      return { error: new Error('Vérification du numéro indisponible. Réessayez dans quelques instants.') };
+    }
+    if (!validation.data) {
+      return { error: new Error('Ce format de numéro n’est pas encore accepté par le serveur pour ce pays. Vérifiez le pays ou contactez l’assistance.') };
+    }
     const email = check.msisdn + '@puzzle.io';
     const referral = referralCode?.trim().toUpperCase();
     let referredBy: string | null = null;
@@ -115,17 +125,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (!signedIn) return { error: new Error('Inscription non confirmée. Contactez le service client avant de réessayer.') };
       const owner = signedIn.user.id;
       // Some projects create the profile in a trigger. Never overwrite an existing profile.
-      let profile = await readProfile(owner);
-      if (!profile) {
-        const inserted = await supabase.from('profiles').insert({
-          ...metadata, user_id: owner, referred_by: referredBy, balance: 0,
-        });
-        if (inserted.error && inserted.error.code !== '23505') throw inserted.error;
-        profile = await readProfile(owner);
+      try {
+        let profile = await readProfile(owner);
+        if (!profile) {
+          const inserted = await supabase.from('profiles').insert({
+            ...metadata, user_id: owner, referred_by: referredBy, balance: 0,
+          });
+          if (inserted.error && inserted.error.code !== '23505') throw inserted.error;
+          profile = await readProfile(owner);
+        }
+        if (!profile) throw new Error('Profil introuvable');
+        cache.setQueryData(profileKey(owner), profile);
+        return { error: null };
+      } catch {
+        // Let the same credentials resume setup instead of redirecting to a missing profile.
+        await supabase.auth.signOut({ scope: 'local' });
+        return { error: new Error('Profil incomplet. Réessayez l’inscription avec le même numéro et le même mot de passe pour la terminer.') };
       }
-      if (!profile) throw new Error('Profil introuvable');
-      cache.setQueryData(profileKey(owner), profile);
-      return { error: null };
     } finally {
       setCreating(false);
     }

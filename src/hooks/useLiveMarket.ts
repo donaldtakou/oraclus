@@ -1,157 +1,151 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  MARKET_PAIRS, PERIODS, loadMarketRows, mergeCandles, readCandle, readTicker,
+  type Interval, type LiveQuote, type MarketCandle, type Period, type Ticker,
+} from '@/lib/market';
 
-export type MarketCandle = {
-  openTime: number;
-  closeTime: number;
-  close: number;
-  isClosed: boolean;
-};
+const streams = MARKET_PAIRS.flatMap(({ symbol }) => [symbol.toLowerCase() + '@ticker', symbol.toLowerCase() + '@kline_1m']);
+const tickerQuery = 'ticker/24hr?symbols=' + encodeURIComponent(JSON.stringify(MARKET_PAIRS.map(p => p.symbol)));
+const historyKey = (symbol: string, interval: Interval) => ['market', symbol, interval] as const;
+const historyLimits: Record<Interval, number> = { '1m': 120, '15m': 96, '1h': 168, '6h': 120 };
+const FRESH_MS = 20_000;
 
-export type MarketPair = {
-  symbol: string;
-  base: string;
-  name: string;
-};
-
-export type LiveQuote = MarketPair & {
-  price: number | null;
-  candles: MarketCandle[];
-};
-
-export type MarketConnection = 'connecting' | 'live' | 'stale' | 'reconnecting';
-
-export const MARKET_PAIRS: MarketPair[] = [
-  { symbol: 'BTCUSDT', base: 'BTC', name: 'Bitcoin' },
-  { symbol: 'ETHUSDT', base: 'ETH', name: 'Ethereum' },
-  { symbol: 'BNBUSDT', base: 'BNB', name: 'BNB' },
-  { symbol: 'SOLUSDT', base: 'SOL', name: 'Solana' },
-];
-
-const HISTORY_LIMIT = 120;
-const STREAM_ROOT = 'wss://data-stream.binance.vision/stream?streams=';
-
-function appendCandle(candles: MarketCandle[], candle: MarketCandle) {
-  const existingIndex = candles.findIndex(item => item.openTime === candle.openTime);
-  if (existingIndex >= 0) {
-    const updated = [...candles];
-    updated[existingIndex] = candle;
-    return updated;
+async function loadTickers(signal: AbortSignal) {
+  const rows = await loadMarketRows(tickerQuery, signal);
+  const prices: Record<string, Ticker> = {};
+  for (const row of rows) {
+    if (!row || typeof row !== 'object' || !('symbol' in row) || typeof row.symbol !== 'string') continue;
+    const ticker = readTicker(row);
+    if (ticker) prices[row.symbol] = ticker;
   }
-  return [...candles, candle].sort((a, b) => a.openTime - b.openTime).slice(-HISTORY_LIMIT);
+  if (!Object.keys(prices).length) throw new Error('Cours indisponibles');
+  return prices;
 }
 
-function initialQuotes(): Record<string, LiveQuote> {
-  return Object.fromEntries(MARKET_PAIRS.map(pair => [pair.symbol, { ...pair, price: null, candles: [] }]));
+function historyQuery(symbol: string, interval: Interval, live: boolean) {
+  const limit = historyLimits[interval];
+  return {
+    queryKey: historyKey(symbol, interval),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const now = Date.now();
+      const rows = await loadMarketRows(`klines?symbol=${symbol}&interval=${interval}&limit=${limit}`, signal);
+      const candles = rows.map(row => readCandle(row, now)).filter((row): row is MarketCandle => !!row);
+      if (candles.length < 2) throw new Error('Historique incomplet');
+      return candles;
+    },
+    structuralSharing: (old: unknown, next: unknown) =>
+      mergeCandles((old as MarketCandle[]) ?? [], next as MarketCandle[], limit),
+    refetchInterval: live ? 60_000 : 15_000,
+    staleTime: 5_000,
+    retry: 1,
+  };
 }
 
-export function useLiveMarket() {
-  const [quotes, setQuotes] = useState<Record<string, LiveQuote>>(initialQuotes);
-  const [connection, setConnection] = useState<MarketConnection>('connecting');
-  const [lastUpdate, setLastUpdate] = useState<number | null>(null);
-  const lastUpdateRef = useRef<number | null>(null);
+export function useLiveMarket(symbol: string, period: Period) {
+  const cache = useQueryClient();
+  const { interval, count } = PERIODS[period];
+  const [currentTime, setCurrentTime] = useState(Date.now);
+  const [feed, setFeed] = useState<Record<string, Ticker>>({});
+  const [socket, setSocket] = useState<WebSocket | null>(null);
+  const live = !!socket && currentTime - (feed[symbol]?.time ?? 0) < FRESH_MS;
+  const snapshot = useQuery({
+    queryKey: ['market', 'tickers'], queryFn: ({ signal }) => loadTickers(signal),
+    refetchInterval: live ? 60_000 : 10_000, retry: 1,
+  });
+  const histories = useQueries({ queries: [
+    ...MARKET_PAIRS.map(pair => historyQuery(pair.symbol, '1m', live)),
+    ...(interval === '1m' ? [] : [historyQuery(symbol, interval, live)]),
+  ] });
 
   useEffect(() => {
-    let disposed = false;
-    let socket: WebSocket | null = null;
-    let retryTimer: number | undefined;
+    let stopped = false;
+    let connection: WebSocket | undefined;
+    let timer: number | undefined;
     let attempt = 0;
-
-    const loadHistory = async () => {
-      await Promise.all(MARKET_PAIRS.map(async pair => {
-        try {
-          const query = new URLSearchParams({ symbol: pair.symbol, interval: '1m', limit: String(HISTORY_LIMIT) });
-          const response = await fetch(`https://data-api.binance.vision/api/v3/klines?${query}`);
-          if (!response.ok) throw new Error(`Market history request failed: ${response.status}`);
-          const rows: unknown = await response.json();
-          if (disposed || !Array.isArray(rows)) return;
-
-          const candles: MarketCandle[] = rows.flatMap((row: unknown) => {
-            if (!Array.isArray(row) || row.length < 7) return [];
-            const openTime = Number(row[0]);
-            const close = Number(row[4]);
-            const closeTime = Number(row[6]);
-            if (!Number.isFinite(openTime) || !Number.isFinite(close) || !Number.isFinite(closeTime)) return [];
-            return [{ openTime, closeTime, close, isClosed: closeTime < Date.now() }];
-          });
-
-          setQuotes(current => {
-            const existing = current[pair.symbol];
-            const merged = new Map(candles.map(candle => [candle.openTime, candle]));
-            existing.candles.forEach(candle => merged.set(candle.openTime, candle));
-            const history = [...merged.values()].sort((a, b) => a.openTime - b.openTime).slice(-HISTORY_LIMIT);
-            return { ...current, [pair.symbol]: { ...existing, candles: history, price: existing.price ?? history.at(-1)?.close ?? null } };
-          });
-        } catch {
-          // Keep the socket active; quotes will populate as soon as its first kline arrives.
-        }
-      }));
-    };
-
-    const connect = () => {
-      if (disposed) return;
-      setConnection(attempt === 0 ? 'connecting' : 'reconnecting');
-      const streams = MARKET_PAIRS.map(pair => `${pair.symbol.toLowerCase()}@kline_1m`).join('/');
-      socket = new WebSocket(`${STREAM_ROOT}${streams}`);
-
-      socket.onopen = () => {
-        attempt = 0;
-        setConnection('live');
+    let lastMessage = Date.now();
+    function retry() {
+      if (stopped) return;
+      setSocket(null);
+      timer = window.setTimeout(connect, Math.min(1000 * 2 ** ++attempt, 30_000));
+    }
+    function connect() {
+      if (stopped) return;
+      lastMessage = Date.now();
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket('wss://data-stream.binance.vision/stream?streams=' + streams.join('/'));
+      } catch {
+        retry();
+        return;
+      }
+      connection = ws;
+      ws.onopen = () => {
+        if (stopped) return;
+        setSocket(ws);
+        if (attempt) void cache.invalidateQueries({ queryKey: ['market'] });
       };
-
-      socket.onmessage = event => {
-        try {
-          const message = JSON.parse(String(event.data)) as {
-            data?: { s?: string; k?: { t?: number; T?: number; c?: string; x?: boolean } };
-          };
-          const symbol = message.data?.s;
-          const kline = message.data?.k;
-          if (!symbol || !kline) return;
-
-          const openTime = Number(kline.t);
-          const closeTime = Number(kline.T);
-          const price = Number(kline.c);
-          if (![openTime, closeTime, price].every(Number.isFinite)) return;
-
-          const candle = { openTime, closeTime, close: price, isClosed: Boolean(kline.x) };
-          setQuotes(current => {
-            const quote = current[symbol];
-            if (!quote) return current;
-            return { ...current, [symbol]: { ...quote, price, candles: appendCandle(quote.candles, candle) } };
-          });
-          const now = Date.now();
-          lastUpdateRef.current = now;
-          setLastUpdate(now);
-          setConnection('live');
-        } catch {
-          // Ignore malformed messages and preserve the last known market state.
+      ws.onmessage = ({ data }) => {
+        if (stopped) return;
+        let event;
+        try { event = JSON.parse(data).data; } catch { return; }
+        if (!event || !MARKET_PAIRS.some(pair => pair.symbol === event.s)) return;
+        if (event.e === '24hrTicker') {
+          const ticker = readTicker(event);
+          if (!ticker) return;
+          lastMessage = Date.now();
+          attempt = 0;
+          setFeed(old => old[event.s]?.time >= ticker.time ? old : { ...old, [event.s]: ticker });
+        } else if (event.e === 'kline') {
+          const k = event.k;
+          if (!k || !Object.prototype.hasOwnProperty.call(historyLimits, k.i) || typeof k.x !== 'boolean') return;
+          const candle = readCandle([k.t, k.o, k.h, k.l, k.c, k.v, k.T], event.E, k.x);
+          if (!candle) return;
+          // The query's merge function combines the update with the loaded window.
+          cache.setQueryData<MarketCandle[]>(historyKey(event.s, k.i), old => old ? [candle] : undefined);
         }
       };
-
-      socket.onerror = () => socket?.close();
-      socket.onclose = () => {
-        if (disposed) return;
-        setConnection('reconnecting');
-        attempt += 1;
-        retryTimer = window.setTimeout(connect, Math.min(1000 * 2 ** Math.min(attempt, 5), 20_000));
-      };
-    };
-
-    void loadHistory();
+      ws.onerror = () => ws.close();
+      ws.onclose = retry;
+    }
     connect();
     const watchdog = window.setInterval(() => {
-      if (lastUpdateRef.current !== null && Date.now() - lastUpdateRef.current > 20_000) {
-        setConnection('stale');
-        if (socket?.readyState === WebSocket.OPEN) socket.close();
-      }
-    }, 5_000);
-
+      const now = Date.now();
+      setCurrentTime(now);
+      if (now - lastMessage > FRESH_MS && connection && connection.readyState < WebSocket.CLOSING) connection.close();
+    }, 3000);
     return () => {
-      disposed = true;
-      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
-      if (watchdog !== undefined) window.clearInterval(watchdog);
-      socket?.close();
+      stopped = true;
+      window.clearInterval(watchdog);
+      window.clearTimeout(timer);
+      connection?.close();
     };
-  }, []);
+  }, [cache]);
 
-  return { quotes: MARKET_PAIRS.map(pair => quotes[pair.symbol]), connection, lastUpdate };
+  // Keep the one-minute streams for the simulator independent of the displayed range.
+  useEffect(() => {
+    if (interval === '1m' || socket?.readyState !== WebSocket.OPEN) return;
+    const params = [symbol.toLowerCase() + '@kline_' + interval];
+    socket.send(JSON.stringify({ method: 'SUBSCRIBE', params, id: 1 }));
+    return () => {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ method: 'UNSUBSCRIBE', params, id: 2 }));
+    };
+  }, [socket, symbol, interval]);
+
+  const quotes: LiveQuote[] = MARKET_PAIRS.map((pair, i) => {
+    const saved = snapshot.data?.[pair.symbol];
+    const current = feed[pair.symbol];
+    const ticker = (current?.time ?? 0) >= (saved?.time ?? 0) ? current : saved;
+    const candles = histories[i].data ?? [];
+    return {
+      ...pair, ticker, candles, price: ticker?.price ?? candles.at(-1)?.close ?? null,
+      fresh: !!ticker && currentTime - ticker.time < FRESH_MS,
+    };
+  });
+  const selected = quotes.find(q => q.symbol === symbol)!;
+  const history = interval === '1m' ? histories[quotes.indexOf(selected)] : histories.at(-1)!;
+  const candles = useMemo(() => history.data?.slice(-count) ?? [], [history.data, count]);
+  const connection = live ? 'live' : selected.fresh ? 'snapshot' : !selected.ticker && snapshot.isPending ? 'connecting' : 'stale';
+  const refresh = () => cache.invalidateQueries({ queryKey: ['market'] });
+  return { quotes, selected, connection, refresh, candles, history, refreshing: snapshot.isFetching };
 }

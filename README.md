@@ -7,18 +7,21 @@ ORACLYS is a mobile-first mining equipment investment platform built with React,
 - Phone registration and sign-in with country-specific number validation.
 - Mobile Money deposits and withdrawals through SasPay for new operations, with provider-side checkout and payout status checks.
 - Investment plans, daily returns, gift codes, team referrals, tasks and administration.
-- A public **Marché crypto** page at `/market` with public Binance Spot prices and one-minute candles for BTC, ETH, BNB and SOL.
-- A paper-trading robot using EMA 5/13 crossovers. Orders, positions and P&L are simulated in the browser session; they never change account balances or reach an exchange.
-- Mining robots in the plans catalogue, each with its configured price in FCFA. Plan returns remain governed by ORACLYS plan rules and are separate from the trading simulator.
+- A public **Marché crypto** page at `/market` with Binance Spot data for eight USDT pairs. It shows 24-hour statistics and interactive charts from one hour to 30 days. If the live stream drops, the page switches to periodic HTTP updates and flags stale prices.
+- A paper-trading robot using one-minute EMA 5/13 crossovers for BTC, ETH, BNB and SOL. Positions and results last until the user leaves the page. The simulator cannot send orders or modify balances.
+- Eight free scenarios in /plans. A manual daily launch analyses the previous closed UTC session for each active scenario. An exercise scores 5% of the nominal amount in non-redeemable points, independent of price moves. Each run lasts 365 UTC calendar days. Missed days cannot be replayed. These exercises have no link to equipment purchases or providers.
+- Optional Christmas quiz in /tasks from 1 through 25 December UTC. Completing 5–10 questions awards 100–300 non-redeemable points once per day. Quiz and robot progress stay in that browser and are scoped to the current account or visitor. The client no longer calls the legacy monetary quiz RPC. Historical rewards remain visible in earnings.
 - Seasonal gift-code messaging links to the existing gift-code flow. A visual promotion does not credit a balance; only a valid gift code can do that.
 
-New registrations and Mobile Money payments use the FCFA catalogue in `supabase/functions/_shared/payment-rules.ts` (CM, BJ, BF, CI, ML, NE, SN and TG). Signup offers only countries with both a merchant pay-in route and a payout route priced in `DEDUCTED` mode. The dashboard shows those networks and the current dispatch pause. A pause keeps existing payments reconcilable. Legacy accounts in CG, CD, GA, GN and TD retain their sign-in and history. New payments to those countries are blocked.
+Phone signup uses the versioned plans in `src/lib/registration-phone-plans.json` (CM, BJ, BF, CI, ML, NE, SN and TG). New signups require both active payment directions in the same country, explicit production coverage, no withdrawal pause, and a validated phone plan example. The client checks coverage every 30 seconds while visible. Existing sign-in remains available during outages. It validates the number locally and calls `registration_phone_is_valid` before creating an Auth identity. This RPC checks format only. Apply migrations in order through `0009_registration_phone_preflight.sql` to keep it aligned with the Auth and profile triggers.
+
+Mobile Money availability depends on the merchant routes in `supabase/functions/_shared/payment-rules.ts` and live provider coverage. The admin dashboard shows the configured networks and dispatch pause. A pause keeps existing payments reconcilable. Legacy accounts in CG, CD, GA, GN and TD retain their sign-in and history. New payments to those countries are blocked.
 
 Historical payments remain tied to their original provider for reconciliation. The deployed `pawapay-*` function names remain as compatibility routes, but new deposits and withdrawals use SasPay. New mining-robot and plan prices were not changed; buying them from an existing ORACLYS balance remains an internal ledger operation.
 
 ## Local development
 
-Use Node.js and npm:
+Use Node.js 22.18+ (native TypeScript imports for the read-only diagnostic) and npm.
 
 ```sh
 npm ci
@@ -62,9 +65,11 @@ SQL changes are stored in `drizzle/migrations`. These are incremental changes ag
 | `/market` | Public | Live crypto market data and paper-trading simulator |
 | `/auth` | Public | Sign-in and registration |
 | `/dashboard` | Signed in | Account overview |
-| `/plans` | Signed in | Mining robots and configured prices |
+| `/plans` | Public | Free educational scenarios |
+| `/equipements` | Signed in | Existing equipment catalogue |
+| `/tasks?mode=demo`, `/investments?mode=demo` | Public | Browser-only exercises and history |
 | `/investments` | Signed in | Active and completed investments |
 | `/deposit` | Signed in | Mobile Money deposit |
 | `/withdraw` | Signed in | Mobile Money withdrawal |
-| `/tasks` | Signed in | Daily quiz and news tasks |
+| `/tasks` | Signed in | Daily robot exercises, Christmas quiz and reading status |
 | `/admin` | Admin | Operations console |
