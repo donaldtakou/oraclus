@@ -1,3 +1,4 @@
+import { DAYS_REQUIRED } from '@/lib/robot-cycle';
 import { useSasPayCoverage } from '@/hooks/useSasPayCoverage';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -10,14 +11,14 @@ import { isChristmasDay, isHolidaySeason } from '@/lib/seasonal';
 
 const figures = (count: number) => [
   { value: '8 paires', label: 'Marché au comptant' },
-  { value: '365 jours', label: 'Durée de la simulation' },
+  { value: `${DAYS_REQUIRED} jours validés`, label: 'Objectif par robot' },
   { value: 'Minuit UTC', label: 'Fin de la séance' },
   { value: count ? `${count} pays` : 'Non confirmé', label: 'Dépôt et retrait Mobile Money' },
 ];
 
 const steps = [
   { n: '01', t: 'Choisissez un robot', d: 'Huit scénarios utilisent un capital fictif de 3 000 à 2 000 000 FCFA. L’activation est gratuite.' },
-  { n: '02', t: 'Lancez la tâche du jour', d: 'Les robots analysent la séance de la veille. Lancez-les avant minuit UTC. Une journée manquée ne se rattrape pas.' },
+  { n: '02', t: 'Lancez la tâche du jour', d: 'Les robots analysent la séance de la veille. Lancez-les avant minuit UTC. Une journée manquée laisse le compteur inchangé.' },
   { n: '03', t: 'Consultez vos actifs', d: 'Retrouvez vos points, les jours manqués et la variation historique de chaque paire. Les points restent séparés de votre solde.' },
 ];
 
@@ -89,7 +90,7 @@ const Landing = () => {
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <p className="eyebrow">Fonctionnement</p>
-            <h2 className="mt-4 font-display text-3xl font-bold leading-tight sm:text-4xl">Une séance par jour pendant un an.</h2>
+            <h2 className="mt-4 font-display text-3xl font-bold leading-tight sm:text-4xl">Validez {DAYS_REQUIRED} séances à votre rythme.</h2>
           </div>
           <ol className="divide-y divide-border border-y border-border lg:col-span-8">
             {steps.map(({ n, t, d }) => (
@@ -109,8 +110,8 @@ const Landing = () => {
         </figure>
         <div className="px-5 py-16 lg:px-16 lg:py-24">
           <p className="eyebrow">Plans ORACLYS</p>
-          <h2 className="mt-4 font-display text-3xl font-bold leading-tight">Essayez les robots pendant 365 jours.</h2>
-          <p className="mt-5 max-w-md text-sm leading-relaxed text-muted-foreground">Chaque journée validée rapporte 5 % du capital fictif initial en points non retirables. Les robots rejouent des données historiques sans passer d’ordre réel.</p>
+          <h2 className="mt-4 font-display text-3xl font-bold leading-tight">Une progression propre à chaque robot.</h2>
+          <p className="mt-5 max-w-md text-sm leading-relaxed text-muted-foreground">L’objectif en points est réparti sur {DAYS_REQUIRED} séances validées. Le robot s’arrête à 100 %. Les points ne sont pas retirables. Les bonus de Noël restent séparés.</p>
           <button onClick={() => navigate('/plans')} className="btn-ghost mt-8">Voir les robots <ArrowRight className="h-4 w-4" /></button>
         </div>
       </section>

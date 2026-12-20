@@ -1,4 +1,4 @@
-import { countries, type Country } from '@/lib/countries';
+import { countries } from '@/lib/countries';
 
 export type OperatorAvailability = Record<string, {
   canDeposit: boolean;
@@ -29,9 +29,4 @@ export function paymentCoverage(operators?: OperatorAvailability) {
       country.operators.some(op => operators?.[op.code]?.canDeposit === true) &&
       country.operators.some(op => operators?.[op.code]?.payoutConfigured === true && operators[op.code].canPayout === true)),
   };
-}
-
-// A supported numbering plan alone cannot establish production payment coverage.
-export function registrationChoices(confirmedPlans: string[], routes: Country[] = []) {
-  return routes.filter(country => confirmedPlans.includes(country.code));
 }

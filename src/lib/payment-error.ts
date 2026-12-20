@@ -1,4 +1,4 @@
-export async function paymentErrorBody(error: unknown): Promise<{ error?: string; status?: string; depositId?: string }> {
+export async function paymentErrorBody(error: unknown): Promise<{ error?: string; status?: string; depositId?: string; code?: string }> {
   if (error && typeof error === 'object' && 'context' in error && error.context instanceof Response) {
     try {
       const body: unknown = await error.context.clone().json();
@@ -12,6 +12,9 @@ export async function paymentErrorBody(error: unknown): Promise<{ error?: string
 export async function paymentErrorMessage(error: unknown, fallback: string): Promise<string> {
   if (error && typeof error === 'object' && 'context' in error && error.context instanceof Response) {
     const body = await paymentErrorBody(error);
+    if (error.context.status === 404 && body.code === 'NOT_FOUND') {
+      return 'Le serveur ORACLYS ne trouve pas le service demandé. Vérifiez votre historique avant toute nouvelle demande.';
+    }
     if (typeof body.error === 'string') return body.error;
     if (error.context.status === 401) return 'Votre session a expiré. Reconnectez-vous avant de réessayer.';
   }

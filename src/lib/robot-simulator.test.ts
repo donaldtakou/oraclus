@@ -1,5 +1,6 @@
+import { DAYS_REQUIRED } from './robot-cycle';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DAY_MS, TERM, ROBOTS, readSession, pointsPerDay, portfolio, readSimulation, updateSimulation, utcDay, type Simulation } from './robot-simulator';
+import { DAY_MS, ROBOTS, readSession, pointsPerDay, portfolio, readSimulation, updateSimulation, utcDay, type Simulation } from './robot-simulator';
 
 const start = utcDay(Date.UTC(2026, 11, 19, 21, 30));
 const initial = updateSimulation(readSimulation(null), { type: 'activate', id: 1 }, start);
@@ -45,23 +46,59 @@ describe('Non-monetary robot exercises', () => {
     const again = complete(readSimulation(JSON.stringify(state)), start);
     expect(portfolio(again, start)[0]).toMatchObject({ points: 150, completed: [start], done: true });
   });
-  it('tracks missed days without backfilling or extending any run', () => {
+  it('keeps unfinished robots active across long gaps without backfilling missed days', () => {
     const state = complete(initial, start + 3);
     const second = updateSimulation(state, { type: 'activate', id: 8 }, start + 5);
     const both = complete(second, start + 6);
     expect(portfolio(both, start + 6).map(r => [r.points, r.missed])).toEqual([[300, 5], [100000, 1]]);
-    const expired = complete(both, start + TERM);
-    expect(portfolio(expired, start + TERM).map(r => [r.active, r.points])).toEqual([[false, 300], [true, 200000]]);
-    expect(updateSimulation(expired, { type: 'activate', id: 1 }, start + TERM).runs).toHaveLength(3);
+    const later = complete(readSimulation(JSON.stringify(both)), start + 500);
+    expect(portfolio(later, start + 500).map(r => [r.active, r.points, r.remaining])).toEqual([[true, 450, 17], [true, 200000, 18]]);
+    expect(updateSimulation(later, { type: 'activate', id: 1 }, start + 501)).toBe(later);
   });
-  it('counts the activation day and at most 365 non-compounding bonuses', () => {
-    let state = initial;
-    for (let i = 0; i < 367; i++) state = complete(state, start + i);
-    const [run] = portfolio(state, start + TERM);
-    expect(run.completed).toHaveLength(365);
-    expect(run.points).toBe(54_750);
-    expect(run.missed).toBe(0);
-    expect(run.active).toBe(false);
+  it.each(ROBOTS)('stops $reference at exactly its own initial target, on its twentieth validated day', robot => {
+    expect(DAYS_REQUIRED).toBe(20);
+    let state = updateSimulation(readSimulation(null), { type: 'activate', id: robot.id }, start);
+    for (let i = 0; i < 19; i++) state = complete(state, start + 2 * i);
+    const last = start + 38;
+    expect(portfolio(state, last)[0]).toMatchObject({
+      active: true, remaining: 1, finishedOn: null, pointsLeft: pointsPerDay(robot), points: 19 * pointsPerDay(robot),
+    });
+    const finished = complete(state, last);
+    expect(portfolio(finished, last)[0]).toMatchObject({
+      active: false, done: true, remaining: 0, missed: 19, finishedOn: last, points: robot.capital, pointsLeft: 0,
+    });
+    expect(complete(finished, last)).toBe(finished);
+    expect(complete(finished, last + 1)).toBe(finished);
+    expect(updateSimulation(finished, { type: 'activate', id: robot.id }, last)).toBe(finished);
+    const later = readSimulation(JSON.stringify(finished));
+    expect(portfolio(later, last + 500)[0]).toMatchObject({ active: false, done: false, missed: 19, points: robot.capital });
+    const restarted = updateSimulation(later, { type: 'activate', id: robot.id }, last + 1);
+    expect(portfolio(restarted, last + 1).map(r => [r.active, r.points])).toEqual([[false, robot.capital], [true, 0]]);
+  });
+  it('excludes bonuses and does not share progress between two robots', () => {
+    const state = readSimulation(JSON.stringify({ christmasPoints: 300, runs: [
+      { robotId: 1, start, completed: Array.from({ length: 19 }, (_, i) => start + i), bonus: 300 },
+      { robotId: 8, start, completed: [start] },
+    ] }));
+    expect(portfolio(state, start + 19)[0]).toMatchObject({ active: true, remaining: 1, points: 2850 });
+    const both = complete(state, start + 19);
+    expect(portfolio(both, start + 19).map(r => [r.active, r.points])).toEqual([[false, 3000], [true, 200000]]);
+  });
+  it('keeps the historical sessions but caps old scores and never credits two cycles together', () => {
+    const sessions = Array.from({ length: 365 }, (_, i) => start + i);
+    const legacy = readSimulation(JSON.stringify({ runs: [
+      { robotId: 1, start, completed: sessions },
+      { robotId: 2, start, completed: [start] },
+      { robotId: 2, start: start + 365, completed: [] },
+    ] }));
+    const [capped, archived, active] = portfolio(complete(legacy, start + 366), start + 366);
+    expect(capped.history).toHaveLength(365);
+    expect(capped.completed).toHaveLength(20);
+    expect(capped).toMatchObject({ points: 3000, finishedOn: start + 19, missed: 0 });
+    expect(archived).toMatchObject({ archived: true, active: false, points: 350 });
+    expect(active).toMatchObject({ archived: false, active: true, points: 350 });
+  });
+  it('uses UTC midnight as the daily boundary', () => {
     expect(utcDay((start + 1) * DAY_MS - 1)).toBe(start);
     expect(utcDay((start + 1) * DAY_MS)).toBe(start + 1);
   });

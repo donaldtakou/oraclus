@@ -63,7 +63,8 @@ export function useRobotSimulation() {
   const runs = simulation && !loading ? portfolio(simulation, day) : [];
   const active = runs.filter(run => run.active);
   return {
-    runs, active, pending: active.filter(run => !run.done),
+    runs, active, today: runs.filter(run => run.active || run.finishedOn === day),
+    pending: active.filter(run => !run.done),
     day, dispatch, loading, error: simulation ? error : 'Historique local inaccessible. Vérifiez le stockage de ce navigateur.',
   };
 }

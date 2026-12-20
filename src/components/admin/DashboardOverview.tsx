@@ -154,7 +154,7 @@ export function DashboardOverview() {
             <button type="button" disabled={coverage.isFetching} onClick={() => coverage.refetch()} className="text-sm font-medium text-primary">Actualiser</button>
           </div>
           {coverage.isLoading ? <p>Vérification des réseaux…</p> : coverage.isError || coverage.isPaused || !coverage.data ? (
-            <p className="text-sm text-destructive">Connexion SasPay indisponible. Vérifiez la configuration du serveur.</p>
+            <p className="text-sm text-destructive">ORACLYS n’a pas pu confirmer les réseaux de production et l’état des retraits. L’accès au compte reste indépendant de cette vérification.</p>
           ) : <>
             <p className="text-sm text-muted-foreground">
               Production · {coverage.data.maintenance ? 'Envois suspendus' : 'Envois autorisés'} · {coverage.paymentCountries.length} pays avec dépôt et retrait actifs

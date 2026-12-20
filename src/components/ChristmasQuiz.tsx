@@ -76,7 +76,7 @@ function DailyQuiz({ day, storageKey, questions, initialOpen }: {
       </div>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         {count} questions aujourd’hui. Terminez le quiz pour obtenir entre 100 et 300 points tirés au sort, une fois par jour.
-        Les points restent sur ce navigateur et ne comptent pas pour les retraits.
+        Ces points restent sur ce navigateur. Ils ne sont pas retirables et ne comptent pas dans la progression des robots.
       </p>
       {error && <p className="mt-3 text-sm text-accent" role="alert">{error}</p>}
       {done && <p role="status" className="mt-4 flex items-center gap-2 font-semibold text-success">

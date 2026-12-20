@@ -1,3 +1,4 @@
+import { DAYS_REQUIRED } from '@/lib/robot-cycle';
 import { Bot, Boxes, ClipboardCheck, ArrowRight } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import PublicHeader from '@/components/PublicHeader';
@@ -22,16 +23,16 @@ export default function Plans() {
       <main className={`mx-auto max-w-6xl px-3 pt-4 sm:px-6 sm:pt-7 lg:px-8 ${user ? 'pb-28' : 'pb-10'}`}>
         {pathname === '/plans' ? <header className="flex flex-wrap items-center justify-between gap-5 rounded-md bg-foreground p-5 text-background sm:p-7">
           <div className="max-w-xl">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[hsl(var(--festive-gold))]">Simulation gratuite · 365 jours</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[hsl(var(--festive-gold))]">Simulation gratuite · {DAYS_REQUIRED} jours validés</p>
             <h1 className="mt-2 text-[26px] leading-tight tracking-tight sm:text-3xl">Robots de trading</h1>
-            <p className="mt-2 text-sm leading-relaxed text-background/80">Choisissez un capital fictif. Lancez vos robots chaque jour avant minuit UTC pour analyser la séance de la veille. Aucun ordre réel ni prélèvement.</p>
+            <p className="mt-2 text-sm leading-relaxed text-background/80">Chaque robot s’arrête lorsque ses points atteignent son capital fictif de départ. Vous pouvez espacer les séances. Les bonus de Noël restent séparés.</p>
           </div>
           <div className="max-w-xs border-l-2 border-[hsl(var(--festive-gold))] pl-4">
-            <p className="text-sm font-semibold"><span className="num mr-2 text-2xl">5 %</span>en points par jour validé</p>
-            <p className="mt-1 text-xs leading-relaxed text-background/75">Sur le capital initial, sans cumul d’intérêts. Jour manqué, zéro point. Les points ne sont pas retirables.</p>
+            <p className="text-sm font-semibold"><span className="num mr-2 text-2xl">1 / {DAYS_REQUIRED}</span>de l’objectif par séance</p>
+            <p className="mt-1 text-xs leading-relaxed text-background/75">Une validation par jour avant minuit UTC. Aucun ordre réel ni prélèvement. Points non retirables.</p>
           </div>
         </header> : <header className="rounded-md bg-foreground px-5 py-4 text-background">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[hsl(var(--festive-gold))]">Simulation gratuite · 365 jours</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[hsl(var(--festive-gold))]">Simulation gratuite · {DAYS_REQUIRED} jours validés</p>
           <h1 className="mt-1 text-2xl">{pathname === '/tasks' ? 'Tâches du jour' : 'Mes actifs simulés'}</h1>
           <p className="mt-1 text-sm text-background/80">Aucun ordre réel. Les points ne sont pas retirables.</p>
         </header>}

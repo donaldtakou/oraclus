@@ -15,8 +15,10 @@ const path = '../../supabase/functions/pawapay-deposit/index.ts';
 await import(/* @vite-ignore */ path);
 const from = vi.fn();
 const inserts: Record<string, unknown>[] = [];
+let accountCountry = 'BF';
 beforeEach(() => {
   vi.clearAllMocks();
+  accountCountry = 'BF';
   inserts.length = 0;
   mocks.caller.mockResolvedValue({ user: { id: 'mock-user', email:'22670123456@puzzle.io' } });
   mocks.check.mockResolvedValue('pending');
@@ -30,7 +32,7 @@ beforeEach(() => {
     const query: Record<string, unknown> = {};
     query.insert = vi.fn((value) => { row = value; inserts.push(value); return query; });
     for (const method of ['select', 'update', 'eq']) query[method] = vi.fn(() => query);
-    query.maybeSingle = vi.fn(async () => ({ data: table === 'profiles' ? {country_code:'BF',full_name:'Test'} : inserts[0], error:null }));
+    query.maybeSingle = vi.fn(async () => ({ data: table === 'profiles' ? {country_code:accountCountry,full_name:'Test'} : inserts[0], error:null }));
     query.single = vi.fn(async () => ({ data: row, error: null }));
     query.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve);
     return query;
@@ -47,6 +49,16 @@ describe('SasPay checkout via the compatibility endpoint', () => {
     expect(response.status).toBe(400);
     expect(mocks.request).not.toHaveBeenCalled();
     expect(inserts).toHaveLength(0);
+  });
+  it('rejects a Cameroon test deposit without creating a charge if provider pricing is offline', async () => {
+    accountCountry = 'CM';
+    mocks.request.mockResolvedValue({ ok: false, status: 503 });
+    const response = await submit({ countryCode: 'CM', phoneNumber: '+237690123456', amount: 3000 });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: 'Tarifs de dépôt SasPay indisponibles.' });
+    expect(mocks.request.mock.calls.map(([path]) => path)).toEqual(['/pricing/my-rates/']);
+    expect(inserts).toHaveLength(0);
+    expect(mocks.settle).not.toHaveBeenCalled();
   });
   it('leaves OTP handling to hosted checkout and never stores a supplied code', async () => {
     const response = await submit({preAuthorisationCode:'123456'});

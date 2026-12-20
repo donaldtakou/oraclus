@@ -8,21 +8,22 @@ import {
 const withdrawalId = '00000000-0000-4000-8000-000000000001';
 
 describe('Retrait en pause : ce que voit l’utilisateur', () => {
-  it('affiche un message neutre sans mentionner la maintenance ni le fournisseur', () => {
+  it('affiche la pause et ne promet pas de paiement', () => {
     const message = maintenanceQueue(withdrawalId).message;
-    expect(message).toBe('Retrait enregistré. Le paiement sera effectué automatiquement.');
-    expect(message.toLowerCase()).not.toContain('maintenance');
-    expect(message.toLowerCase()).not.toContain('iberion');
+    expect(message).toBe(WITHDRAWAL_MAINTENANCE_MESSAGE);
+    expect(message).toContain('en attente');
+    expect(message).toContain('Ne faites pas une deuxième demande');
   });
 
-  it('garde la raison interne pour l’administrateur', () => {
+  it('conserve un statut en attente pendant la pause', () => {
     const queued = maintenanceQueue(withdrawalId);
     expect(queued.reason).toBe(WITHDRAWAL_MAINTENANCE_MESSAGE);
     expect(queued.status).toBe('pending');
     expect(queued.maintenance).toBe(true);
   });
 
-  it('utilise le même message neutre pour toute nouvelle demande', () => {
-    expect(WITHDRAWAL_QUEUED_MESSAGE).toBe(maintenanceQueue('autre-id').message);
+  it('ne présente pas la mise en attente comme un paiement futur certain', () => {
+    expect(WITHDRAWAL_QUEUED_MESSAGE).toContain('Paiement non confirmé');
+    expect(WITHDRAWAL_QUEUED_MESSAGE).not.toContain('sera effectué');
   });
 });

@@ -6,6 +6,10 @@ export const COMMISSION_RATES = {
   level3: 2,
 };
 
+export const FUNDING_NOTICE = 'L’équipe ORACLYS prévoit de constituer une réserve pour les retraits. Son versement et sa capacité à couvrir toutes les demandes ne sont pas vérifiés. Vous risquez de ne pas récupérer tout ou partie de votre dépôt.';
+export const REFERRAL_NOTICE = `Un dépôt éligible et confirmé peut entraîner des commissions pour les parrains de niveau 1 (${COMMISSION_RATES.level1} %), de niveau 2 (${COMMISSION_RATES.level2} %) et de niveau 3 (${COMMISSION_RATES.level3} %).`;
+export const CHRISTMAS_GIFT_NOTICE = 'L’équipe envisage de répartir les cadeaux de Noël selon les contributions. Le barème reste à préciser. Aucun cadeau n’est garanti.';
+
 // Withdrawal requests and dispatch have separate rules.
 export const WITHDRAWAL_CONFIG = {
   minAmount: 2000,
@@ -18,7 +22,7 @@ export const WITHDRAWAL_CONFIG = {
 };
 
 export const WITHDRAWAL_TERMS = `Retrait minimum de ${WITHDRAWAL_CONFIG.minAmount.toLocaleString('fr-FR')} FCFA. ORACLYS prélève ${WITHDRAWAL_CONFIG.feePercent} %. SasPay déduit ensuite ses frais du montant reçu.`;
-export const WITHDRAWAL_BUDGET_NOTICE = 'Le compte peut être débité avant le paiement. Le budget des retraits automatiques est limité à 30 % des dépôts confirmés hors crédits manuels, moins les retraits payés ou en cours. Au-delà, les demandes restent en attente. Les administrateurs et promoteurs sont exemptés de cette limite.';
+export const WITHDRAWAL_BUDGET_NOTICE = 'ORACLYS limite le budget global des retraits automatiques à 30 % des dépôts confirmés, hors crédits manuels, puis soustrait les retraits payés ou en cours. Si ce budget est insuffisant, votre demande peut rester en attente après le débit du compte. Les administrateurs et les promoteurs sont exemptés de cette limite.';
 
 // Kept for backward-compat with older UI (variable input now)
 export const WITHDRAWAL_AMOUNTS: number[] = [];

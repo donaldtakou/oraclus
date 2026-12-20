@@ -18,11 +18,15 @@ let currentRole: 'promoter' | 'admin' | null = null;
 let currentRealDeposits = 10000;
 let retryRow = row;
 let maintenance = false;
+let schemaError = false;
+let budgetError = false;
 beforeEach(() => {
   currentRole = null;
   retryRow = row;
   currentRealDeposits = 10000;
   maintenance = false;
+  schemaError = false;
+  budgetError = false;
   vi.clearAllMocks();
   mocks.send.mockResolvedValue({ success: true, auto: true, status: 'processing' });
   const client = {
@@ -32,13 +36,29 @@ beforeEach(() => {
       const result = table === 'deposits' ? [{ amount: currentRealDeposits, method: 'mobile_money' }] : table === 'withdrawals' ? [retryRow] : table === 'user_roles' && currentRole ? [{ user_id: row.user_id, role: currentRole }] : [];
       const query: Record<string, unknown> = {};
       for (const key of ['select', 'eq', 'in', 'update']) query[key] = vi.fn(() => query);
+      query.limit = vi.fn(async () => ({ data: schemaError ? null : [], error: schemaError ? { code: '42703' } : null }));
       query.maybeSingle = vi.fn(async () => ({ data: row, error: null }));
       query.single = vi.fn(async () => ({ data: row, error: null }));
-      query.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: result, error: null }).then(resolve);
+      query.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: result, error: budgetError && table === 'withdrawals' ? { code: 'offline' } : null }).then(resolve);
       return query;
     }),
   };
   mocks.client.mockReturnValue(client);
+});
+
+describe('Withdrawal checks before a debit', () => {
+  it.each(['missing fields', 'unreadable budget', 'changed fee'])('prevents a debit for %s', async failure => {
+    schemaError = failure === 'missing fields';
+    budgetError = failure === 'unreadable budget';
+    const response = await handlers[0](new Request('http://localhost/withdrawal', {
+      method: 'POST', headers: { Authorization: 'Bearer simulated' },
+      body: JSON.stringify({ amount: 2000, phone: '690123456', beneficiaryName: 'Test simulé', countryCode: 'CM',
+        operatorCode: 'MTN_MOMO_CMR', expectedSasPayFee: failure === 'changed fee' ? 32 : 34, expectedSasPayRecipient: 1666 }),
+    }));
+    expect(response.status).toBe(failure === 'changed fee' ? 409 : 503);
+    expect(mocks.client.mock.results[0].value.rpc).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
 });
 
 describe('Promoter and administrator payout priority', () => {

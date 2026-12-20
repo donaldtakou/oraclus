@@ -4,7 +4,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { z } from 'npm:zod@3'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { normalizePaymentPhone } from '../_shared/payment-phone.ts'
-import { withdrawalMaintenanceActive, maintenanceQueue } from '../_shared/withdrawal-maintenance.ts'
+import { withdrawalMaintenanceActive, maintenanceQueue, WITHDRAWAL_QUEUED_MESSAGE } from '../_shared/withdrawal-maintenance.ts'
 import { getSasPayPayoutRates, quoteSasPayPayout } from '../_shared/saspay-rates.ts'
 
 const json = (body: unknown, status = 200) =>
@@ -90,10 +90,15 @@ Deno.serve(async (req) => {
     }
 
     // ---------- 2. Budget RTP 30% (automatique, non modifiable) ----------
-    const [{ data: deps }, { data: paid }] = await Promise.all([
+    // A missing quote column would strand a debited withdrawal before the provider call.
+    const [{ data: deps, error: depositsError }, { data: paid, error: withdrawalsError }, schema] = await Promise.all([
       admin.from('deposits').select('amount, method, status').eq('status', 'completed'),
       admin.from('withdrawals').select('net_amount, amount, status'),
+      admin.from('withdrawals').select('saspay_fee_estimate,saspay_recipient_estimate').limit(0),
     ])
+    if (schema.error || !Array.isArray(schema.data) || depositsError || withdrawalsError || !Array.isArray(deps) || !Array.isArray(paid)) {
+      return json({ error: 'Impossible de vérifier les conditions de retrait. Aucun montant n’a été débité.' }, 503)
+    }
     const depositRows = (deps ?? []) as BudgetDeposit[]
     const withdrawalRows = (paid ?? []) as BudgetWithdrawal[]
     const realDeposits = depositRows
@@ -141,7 +146,7 @@ Deno.serve(async (req) => {
         auto: false,
         withdrawalId,
         status: 'pending',
-        message: 'Retrait enregistré. Paiement automatique en file d\'attente.',
+        message: WITHDRAWAL_QUEUED_MESSAGE,
         reason,
       })
     }

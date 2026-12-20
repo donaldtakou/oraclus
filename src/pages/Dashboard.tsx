@@ -1,3 +1,4 @@
+import { DAYS_REQUIRED } from '@/lib/robot-cycle';
 import { useState } from 'react';
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, Bell, ChartNoAxesCombined, ClipboardList, Eye, EyeOff, Gift, History } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -90,7 +91,7 @@ const Dashboard = () => {
             <h2 className="font-display text-lg font-semibold sm:text-xl">Robots de trading</h2>
             <Link to="/plans" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent hover:underline">Tout voir <ArrowRight size={16} /></Link>
           </div>
-          <p className="mb-4 text-sm leading-relaxed text-muted-foreground">Simulation gratuite sur 365 jours. Lancez vos robots avant minuit UTC pour analyser les cours de la veille et obtenir des points non retirables. Aucun débit sur votre solde.</p>
+          <p className="mb-4 text-sm leading-relaxed text-muted-foreground">Chaque robot termine sa simulation après {DAYS_REQUIRED} jours validés, consécutifs ou non. Les bonus de Noël sont exclus du calcul. Les points ne sont pas retirables.</p>
           <RobotCatalog compact />
         </section>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowUpCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -13,9 +13,10 @@ import { Workspace, Step, LedgerRow, fieldClass, Segmented, OperatorList } from 
 import { paymentErrorMessage } from '@/lib/payment-error';
 import { Button } from '@/components/ui/button';
 import { useSasPayCoverage } from '@/hooks/useSasPayCoverage';
+import { WITHDRAWAL_MAINTENANCE_MESSAGE, WITHDRAWAL_QUEUED_MESSAGE } from '../../supabase/functions/_shared/withdrawal-maintenance';
 
 type SasPayQuote = { fee: number; recipientAmount: number; feeChargeMode: 'DEDUCTED' };
-type PayoutResponse = { success?: boolean; status?: string; error?: string; message?: string; recipientAmount?: number; providerFee?: number; quote?: SasPayQuote };
+type PayoutResponse = { success?: boolean; maintenance?: boolean; status?: string; error?: string; message?: string; recipientAmount?: number; providerFee?: number; quote?: SasPayQuote };
 
 const Withdraw = () => {
   const navigate = useNavigate();
@@ -34,6 +35,7 @@ const Withdraw = () => {
     ? countries.find(c => c.code === payoutCountry) : getCountryByCode(profile?.country_code);
   const [selectedOperator, setSelectedOperator] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const inFlight = useRef(false);
   const withdrawal = useWithdrawableAmount();
   const withdrawable = withdrawal.amount;
   const unspentGift = Number(profile?.gift_balance ?? 0);
@@ -89,6 +91,7 @@ const Withdraw = () => {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (inFlight.current) return;
     if (!selectedCountry) { toast.error(countryUnavailableReason); return; }
     if (withdrawable === null) { toast.error('Le montant retirable n’a pas pu être vérifié.'); return; }
     if (!availableOperators.some(operator => operator.code === selectedOperator)) { toast.error('Réseau SasPay indisponible.'); return; }
@@ -98,6 +101,7 @@ const Withdraw = () => {
     if (numAmount > availableBalance) { toast.error(isCapped ? `Solde retirable disponible : ${formatCurrency(availableBalance)}` : 'Solde insuffisant.'); return; }
     if (!selectedOperator || !beneficiaryName.trim() || !phoneCheck.isValid) { toast.error('Vérifiez le bénéficiaire et son numéro.'); return; }
 
+    inFlight.current = true;
     setIsLoading(true);
     try {
       const { data: responseData, error } = await supabase.functions.invoke('withdrawal-auto', {
@@ -128,14 +132,20 @@ const Withdraw = () => {
         toast.error('Vérifiez votre historique avant toute nouvelle demande.');
         return;
       }
-      toast.success(data?.recipientAmount !== undefined
-        ? `${data.message || 'Retrait envoyé.'} · Vous recevrez environ ${formatCurrency(data.recipientAmount)}.`
-        : data?.message || 'Demande de retrait enregistrée.');
-      navigate('/dashboard');
+      if (data.status === 'completed') {
+        toast.success('Retrait confirmé.');
+        navigate('/dashboard');
+      } else {
+        toast.info(data.maintenance ? WITHDRAWAL_MAINTENANCE_MESSAGE : data.status === 'processing'
+          ? 'Retrait en cours de vérification. Ne faites pas une deuxième demande.'
+          : WITHDRAWAL_QUEUED_MESSAGE);
+        navigate('/transactions?type=withdrawal', { replace: true });
+      }
     } catch (error) {
       console.error(error);
       toast.error(await paymentErrorMessage(error, 'Connexion impossible. Ne soumettez pas une deuxième demande avant de vérifier son statut.'));
     } finally {
+      inFlight.current = false;
       setIsLoading(false);
     }
   };

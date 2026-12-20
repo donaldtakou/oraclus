@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { previewOnly } from '@/lib/preview';
 import { ArrowLeft, ArrowRight, CircleCheck, CircleHelp, Eye, EyeOff, LockKeyhole, Phone, Ticket } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useRegistrationCountries, previewOnly } from '@/hooks/useSasPayCoverage';
+import { useRegistrationCountries } from '@/hooks/useRegistrationCountries';
 import { detectCountry } from '@/lib/countries';
 import { useAuth } from '@/hooks/useAuth';
 import { accountDestination, authMessage, passwordIssue } from '@/lib/auth-form';
@@ -51,7 +52,7 @@ export default function Auth() {
   const [chosenCountry, setChosenCountry] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const { choices, unavailable, retry, checking } = useRegistrationCountries(register && !user);
+  const { choices, retry, checking } = useRegistrationCountries(register && !user);
   const country = chosenCountry ? choices.find(c => c.code === chosenCountry) : detectCountry(choices);
   const check = register && country && phone.trim() ? validateRegistrationPhone(phone, country.code) : null;
   const [phoneTouched, setPhoneTouched] = useState(false);
@@ -110,7 +111,7 @@ export default function Auth() {
         <section className="mx-auto flex w-full max-w-[448px] flex-1 flex-col justify-center py-6">
           <h1 className="font-display text-[28px] font-bold leading-tight tracking-tight sm:text-[34px]">{register ? 'Créer un compte' : 'Mon espace'}</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            {register ? 'Votre numéro de mobile servira à vous connecter.' : 'Connectez-vous avec votre numéro de téléphone.'}
+            {register ? 'Votre numéro de mobile servira à vous connecter. L’inscription ne garantit ni la disponibilité des paiements ni un revenu.' : 'Connectez-vous avec votre numéro de téléphone.'}
           </p>
           <div className="mb-5 mt-3 grid grid-cols-2 border-b border-border">
             {(['login', 'register'] as const).map(mode => {
@@ -124,10 +125,10 @@ export default function Auth() {
           {loading ? <p role="status">Vérification de la session…</p> : sessionError ? (
             <div role="alert"><p>Impossible de vérifier votre session.</p><button className="btn-ghost mt-4" onClick={() => window.location.reload()}>Recharger</button></div>
           ) : register && !choices.length && checking ? (
-            <p role="status" className="text-sm">Vérification des pays et réseaux en production…</p>
+            <p role="status" className="text-sm">Vérification des formats de numéro acceptés…</p>
           ) : register && !choices.length ? (
             <div role="alert">
-              <p className="text-sm leading-relaxed">{unavailable ? 'SasPay ne confirme aucun réseau de production disponible. Les nouvelles inscriptions sont en pause.' : 'Aucun pays ne permet actuellement l’inscription avec dépôt et retrait Mobile Money.'} Les comptes existants restent accessibles.</p>
+              <p className="text-sm leading-relaxed">{previewOnly ? 'Cet aperçu ne permet pas de créer un compte.' : 'Impossible de vérifier les formats de numéro acceptés pour l’inscription. Les comptes existants restent accessibles.'}</p>
               {invite && <p className="mt-2 text-xs">Votre invitation est conservée dans ce lien.</p>}
               <div className="mt-4 flex flex-wrap gap-3">
                 <button type="button" onClick={() => void retry()} className="btn-ghost">Réessayer</button>

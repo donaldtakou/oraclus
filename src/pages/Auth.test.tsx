@@ -12,14 +12,15 @@ const api = vi.hoisted(() => {
   const insert = vi.fn();
   const maybeSingle = vi.fn();
   const signUp = vi.fn();
+  const signInWithPassword = vi.fn();
   const signOut = vi.fn();
   const profile = { select: () => ({ eq: () => ({ maybeSingle, abortSignal: () => ({ maybeSingle }) }) }), insert };
   return {
-    rpc, insert, maybeSingle, signUp, signOut,
+    rpc, insert, maybeSingle, signUp, signOut, signInWithPassword,
     client: {
       rpc, from: () => profile,
       auth: {
-        signUp, signOut,
+        signUp, signOut, signInWithPassword,
         onAuthStateChange: (callback: (event: string, session: null) => void) => {
           callback('INITIAL_SESSION', null);
           return { data: { subscription: { unsubscribe: vi.fn() } } };
@@ -29,9 +30,8 @@ const api = vi.hoisted(() => {
   };
 });
 vi.mock('@/integrations/supabase/client', () => ({ supabase: api.client }));
-vi.mock('@/hooks/useSasPayCoverage', () => ({
-  previewOnly: false,
-  useRegistrationCountries: () => ({ choices: availability.down ? [] : countries, unavailable: availability.down, checking: false, retry: vi.fn() }),
+vi.mock('@/hooks/useRegistrationCountries', () => ({
+  useRegistrationCountries: () => ({ choices: availability.down ? [] : countries, checking: false, retry: vi.fn() }),
 }));
 
 function form(invite = '') {
@@ -57,7 +57,7 @@ function submit(phone = '+225 01 23 45 67 89', invite = '') {
   return cache;
 }
 
-describe('Registration with verified payment coverage', () => {
+describe('Registration with validated phone plans', () => {
   beforeEach(() => {
     availability.down = false;
     vi.resetAllMocks();
@@ -65,13 +65,18 @@ describe('Registration with verified payment coverage', () => {
     api.signUp.mockResolvedValue({ data: { session: { user: { id: 'new-user' } } }, error: null });
   });
 
-  it('pauses new registrations without coverage and preserves sign-in', async () => {
+  it('keeps sign-in available if the phone plan cannot be verified', async () => {
     availability.down = true;
     form();
-    expect(await screen.findByRole('alert')).toHaveTextContent('inscriptions sont en pause');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de vérifier les formats');
     expect(screen.queryByLabelText('Pays de résidence')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
-    expect(screen.getByLabelText('Numéro de téléphone')).toBeEnabled();
+    api.signInWithPassword.mockResolvedValue({ error: null });
+    fireEvent.change(screen.getByLabelText('Numéro de téléphone'), { target: { value: '+237690123456' } });
+    fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'Test-4682-x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
+    await waitFor(() => expect(api.signInWithPassword).toHaveBeenCalledTimes(1));
+    expect(api.rpc).not.toHaveBeenCalled();
     expect(api.signUp).not.toHaveBeenCalled();
   });
 

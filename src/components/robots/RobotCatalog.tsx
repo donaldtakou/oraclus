@@ -1,19 +1,26 @@
+import { DAYS_REQUIRED, exerciseScore } from '@/lib/robot-cycle';
 import { useState } from 'react';
 import { ArrowRight, Check, ChevronRight, Info } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useRobotSimulation } from '@/hooks/useRobotSimulation';
-import { dayLabel, number, pointsPerDay, ROBOTS, TERM, type Robot } from '@/lib/robot-simulator';
+import { number, ROBOTS, type Robot } from '@/lib/robot-simulator';
 import emblem from '@/assets/oraclys-logo.png';
 
 const columns = 'grid grid-cols-2 items-center gap-x-3 gap-y-3 px-4 sm:grid-cols-[1.3fr_1fr_1fr_110px] sm:px-5 lg:grid-cols-[1.3fr_1fr_1fr_1fr_144px] lg:px-6';
 
+function dailyRange(target: number) {
+  const minimum = exerciseScore(target, 1);
+  const maximum = Math.ceil(target / DAYS_REQUIRED);
+  return minimum === maximum ? number(minimum) : number(minimum) + ' à ' + number(maximum);
+}
+
 export default function RobotCatalog({ compact = false }: { compact?: boolean }) {
-  const { active, day, dispatch, error, loading } = useRobotSimulation();
+  const { runs, today, dispatch, error, loading } = useRobotSimulation();
   const [selected, setSelected] = useState<Robot | null>(null);
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(DAYS_REQUIRED);
   const [saving, setSaving] = useState(false);
-  const started = selected && active.some(run => run.robotId === selected.id);
+  const started = selected && today.find(run => run.robotId === selected.id);
   const activate = async () => {
     if (saving || !selected || started) return;
     setSaving(true);
@@ -30,7 +37,8 @@ export default function RobotCatalog({ compact = false }: { compact?: boolean })
         </div>
         <ol className="divide-y divide-border">
           {ROBOTS.map(robot => {
-            const run = active.find(r => r.robotId === robot.id);
+            const run = today.find(r => r.robotId === robot.id);
+            const action = runs.some(r => r.robotId === robot.id && r.finishedOn !== null) ? 'Recommencer' : 'Découvrir';
             return (
               <li key={robot.id} className={`${columns} num py-4 sm:py-3.5 ${run ? 'bg-success/5' : 'hover:bg-secondary/25'}`}>
                 <div className="flex items-center gap-2.5">
@@ -47,16 +55,16 @@ export default function RobotCatalog({ compact = false }: { compact?: boolean })
                 </div>
                 <div>
                   <span className="block text-[11px] text-muted-foreground sm:hidden">Par jour validé</span>
-                  <span className="text-sm font-semibold">{number(pointsPerDay(robot))} pts</span>
+                  <span className="text-sm font-semibold">{dailyRange(robot.capital)} pts</span>
                 </div>
                 {run ? (
                   <Link to={run.done ? '/investments?mode=demo' : '/tasks?mode=demo'} className="inline-flex min-h-10 items-center justify-center gap-1 rounded-sm border border-success/40 text-sm font-semibold text-success hover:bg-success/10">
-                    <Check size={15} />{run.done ? 'Validé' : 'Tâches'}
+                    <Check size={15} />{run.finishedOn !== null ? 'Seuil atteint' : run.done ? 'Validé' : 'Tâches'}
                   </Link>
                 ) : (
-                  <button type="button" disabled={loading} aria-label={'Découvrir ' + robot.reference} onClick={() => { setSelected(robot); setDays(30); }}
+                  <button type="button" disabled={loading} aria-label={action + ' ' + robot.reference} onClick={() => { setSelected(robot); setDays(DAYS_REQUIRED); }}
                     className="inline-flex min-h-10 items-center justify-center gap-1 rounded-sm border border-foreground/25 text-sm font-semibold transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-primary">
-                    Découvrir <ChevronRight size={15} />
+                    {action} <ChevronRight size={15} />
                   </button>
                 )}
               </li>
@@ -75,20 +83,20 @@ export default function RobotCatalog({ compact = false }: { compact?: boolean })
             <p className="eyebrow text-accent">Robot 0{selected.id} · Simulation</p>
             <DialogTitle className="mt-2 text-2xl">{selected.reference} · {selected.base}/USDT</DialogTitle>
             <DialogDescription className="mt-2 leading-relaxed">
-              {started ? 'Votre simulation est active sur ce navigateur.' : 'Activation gratuite pendant 365 jours, aujourd’hui inclus.'} Aucun ordre réel, aucun débit. Les points ne sont ni convertibles ni retirables.
+              {started ? 'Votre simulation est active sur ce navigateur.' : 'Activation gratuite, sans date limite.'} Aucun ordre réel, aucun débit. Les points ne sont ni convertibles ni retirables.
             </DialogDescription>
           </div>
           <dl className="num grid grid-cols-2 gap-3 rounded-sm bg-secondary/60 p-4 text-sm">
             <div><dt className="text-xs text-muted-foreground">Capital fictif</dt><dd className="mt-1 font-semibold">{number(selected.capital)} FCFA</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Par jour validé</dt><dd className="mt-1 font-semibold">{number(pointsPerDay(selected))} points</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Par jour validé</dt><dd className="mt-1 font-semibold">{dailyRange(selected.capital)} points</dd></div>
           </dl>
-          <p className="text-sm leading-relaxed">Lancez la tâche avant minuit UTC. Le robot analyse la séance de la veille. Le bonus de 5 % du capital initial est un barème d’exercice indépendant du résultat. Une journée manquée rapporte zéro point et ne prolonge pas la durée.</p>
+          <p className="text-sm leading-relaxed">Les {number(selected.capital)} points sont répartis sur {DAYS_REQUIRED} séances. Le cumul est arrondi à l’entier inférieur après chaque séance. Les jours manqués et les bonus de Noël ne comptent pas.</p>
           {!started && <div className="border-y border-border py-4">
-            <label htmlFor="practice-days" className="flex flex-wrap justify-between gap-1 text-sm font-semibold">Jours validés <span className="num">{days} / {TERM}</span></label>
-            <input id="practice-days" className="mt-2 w-full accent-primary" type="range" min={0} max={TERM} value={days} onChange={e => setDays(Number(e.target.value))} />
-            <p className="num text-sm text-muted-foreground">Exemple sur {days} jours · <strong className="text-foreground">{number(days * pointsPerDay(selected))} points</strong></p>
+            <label htmlFor="practice-days" className="flex flex-wrap justify-between gap-1 text-sm font-semibold">Jours validés <span className="num">{days} / {DAYS_REQUIRED}</span></label>
+            <input id="practice-days" className="mt-2 w-full accent-primary" type="range" min={0} max={DAYS_REQUIRED} value={days} onChange={e => setDays(Number(e.target.value))} />
+            <p className="num text-sm text-muted-foreground">Pour {days} jour{days > 1 && 's'} · <strong className="text-foreground">{number(exerciseScore(selected.capital, days))} points</strong></p>
           </div>}
-          <p className="text-xs text-muted-foreground">Dernier jour inclus · {dayLabel((active.find(r => r.robotId === selected.id)?.start ?? day) + TERM - 1)}</p>
+          <p className="text-xs text-muted-foreground">Une seule validation par jour avant minuit UTC. Les jours peuvent être espacés.</p>
           {error && <p className="text-sm text-accent" role="alert">{error}</p>}
           {started ? <div className="grid gap-2">
             <Link to="/tasks?mode=demo" className="btn-primary">Aller aux tâches <ArrowRight size={16} /></Link>

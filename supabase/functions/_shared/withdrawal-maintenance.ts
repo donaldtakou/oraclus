@@ -1,7 +1,6 @@
 export const WITHDRAWAL_MAINTENANCE_MESSAGE = 'Maintenance des retraits en cours. Votre retrait est enregistré et reste en attente. Ne faites pas une deuxième demande.'
 
-// Texte visible par l'utilisateur : il ne doit jamais mentionner la maintenance ni le fournisseur.
-export const WITHDRAWAL_QUEUED_MESSAGE = 'Retrait enregistré. Le paiement sera effectué automatiquement.'
+export const WITHDRAWAL_QUEUED_MESSAGE = 'Retrait enregistré et en attente. Paiement non confirmé. Consultez votre historique avant toute nouvelle demande.'
 
 // Fail closed: an unavailable setting must never authorise a payout.
 export async function withdrawalMaintenanceActive(admin: { rpc: (name: string) => PromiseLike<{ data: unknown; error: unknown }> }) {
@@ -14,5 +13,5 @@ export async function withdrawalMaintenanceActive(admin: { rpc: (name: string) =
 }
 
 export function maintenanceQueue(withdrawalId: string) {
-  return { success: true, auto: false, status: 'pending', withdrawalId, maintenance: true, message: WITHDRAWAL_QUEUED_MESSAGE, reason: WITHDRAWAL_MAINTENANCE_MESSAGE }
+  return { success: true, auto: false, status: 'pending', withdrawalId, maintenance: true, message: WITHDRAWAL_MAINTENANCE_MESSAGE, reason: WITHDRAWAL_MAINTENANCE_MESSAGE }
 }
