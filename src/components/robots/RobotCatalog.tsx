@@ -5,6 +5,8 @@ import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useRobotSimulation } from '@/hooks/useRobotSimulation';
 import { number, ROBOTS, type Robot } from '@/lib/robot-simulator';
+import { useAuth } from '@/hooks/useAuth';
+import { purchaseRobotForTest } from '@/lib/robot-test-account';
 import emblem from '@/assets/oraclys-logo.png';
 
 const columns = 'grid grid-cols-2 items-center gap-x-3 gap-y-3 px-4 sm:grid-cols-[1.3fr_1fr_1fr_110px] sm:px-5 lg:grid-cols-[1.3fr_1fr_1fr_1fr_144px] lg:px-6';
@@ -16,29 +18,50 @@ function dailyRange(target: number) {
 }
 
 export default function RobotCatalog({ compact = false }: { compact?: boolean }) {
-  const { runs, today, dispatch, error, loading } = useRobotSimulation();
+  const { user } = useAuth();
+  const { runs, today, dispatch, error, loading, account, refreshAccount } = useRobotSimulation();
   const [selected, setSelected] = useState<Robot | null>(null);
   const [days, setDays] = useState(DAYS_REQUIRED);
   const [saving, setSaving] = useState(false);
+  const [purchaseError, setPurchaseError] = useState('');
   const started = selected && today.find(run => run.robotId === selected.id);
+  const selectedPurchase = selected && account?.purchases.find(purchase => purchase.robot_id === selected.id && purchase.status === 'active');
   const activate = async () => {
-    if (saving || !selected || started) return;
+    if (saving || !selected || started || !user) return;
     setSaving(true);
-    await dispatch({ type: 'activate', id: selected.id });
-    setSaving(false);
+    setPurchaseError('');
+    try {
+      const purchaseId = selectedPurchase?.id ?? await purchaseRobotForTest(selected.id);
+      await refreshAccount();
+      const activated = await dispatch({ type: 'activate', id: selected.id, purchaseId });
+      if (activated) setSelected(null);
+    } catch (cause) {
+      setPurchaseError(cause instanceof Error ? cause.message : 'Achat du robot impossible.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <>
       {error && <p className="mb-3 text-sm text-accent" role="alert">{error}</p>}
+      <div className="surface mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <p className="eyebrow">Portefeuille de test</p>
+          <p className="num mt-1 text-xl font-semibold">{number(account?.balance ?? 0)} FCFA fictifs</p>
+          <p className="mt-1 text-xs text-muted-foreground">Crédité par l’administration · non retirable · sans lien avec le solde réel.</p>
+        </div>
+        {!user && <Link className="btn-primary" to="/auth?mode=login">Se connecter pour acheter</Link>}
+      </div>
       <div className="surface overflow-hidden">
         <div className={`${columns} hidden min-h-11 border-b border-border bg-secondary/50 text-xs font-medium text-muted-foreground sm:grid`}>
-          <span>Scénario</span><span className="hidden lg:block">Paire étudiée</span><span>Capital fictif</span><span>Par jour validé</span><span />
+          <span>Scénario</span><span className="hidden lg:block">Paire étudiée</span><span>Prix de test</span><span>Par jour validé</span><span />
         </div>
         <ol className="divide-y divide-border">
           {ROBOTS.map(robot => {
             const run = today.find(r => r.robotId === robot.id);
-            const action = runs.some(r => r.robotId === robot.id && r.finishedOn !== null) ? 'Recommencer' : 'Découvrir';
+            const purchase = account?.purchases.find(item => item.robot_id === robot.id && item.status === 'active');
+            const action = purchase ? 'Continuer' : runs.some(r => r.robotId === robot.id && r.finishedOn !== null) ? 'Acheter à nouveau' : 'Acheter';
             return (
               <li key={robot.id} className={`${columns} num py-4 sm:py-3.5 ${run ? 'bg-success/5' : 'hover:bg-secondary/25'}`}>
                 <div className="flex items-center gap-2.5">
@@ -50,7 +73,7 @@ export default function RobotCatalog({ compact = false }: { compact?: boolean })
                 </div>
                 <span className="hidden text-sm text-muted-foreground lg:block">{robot.base}/USDT</span>
                 <div className="text-right sm:text-left">
-                  <span className="block text-[11px] text-muted-foreground sm:hidden">Capital fictif</span>
+                  <span className="block text-[11px] text-muted-foreground sm:hidden">Prix test</span>
                   <span className="whitespace-nowrap text-[15px] font-semibold sm:text-base">{number(robot.capital)} <span className="text-xs font-medium text-muted-foreground">FCFA</span></span>
                 </div>
                 <div>
@@ -62,9 +85,9 @@ export default function RobotCatalog({ compact = false }: { compact?: boolean })
                     <Check size={15} />{run.finishedOn !== null ? 'Seuil atteint' : run.done ? 'Validé' : 'Tâches'}
                   </Link>
                 ) : (
-                  <button type="button" disabled={loading} aria-label={action + ' ' + robot.reference} onClick={() => { setSelected(robot); setDays(DAYS_REQUIRED); }}
+                  <button type="button" disabled={loading || !user} aria-label={action + ' ' + robot.reference} onClick={() => { setSelected(robot); setDays(DAYS_REQUIRED); setPurchaseError(''); }}
                     className="inline-flex min-h-10 items-center justify-center gap-1 rounded-sm border border-foreground/25 text-sm font-semibold transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-primary">
-                    {action} <ChevronRight size={15} />
+                    {action} · {number(robot.capital)} <ChevronRight size={15} />
                   </button>
                 )}
               </li>
@@ -80,14 +103,14 @@ export default function RobotCatalog({ compact = false }: { compact?: boolean })
       <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}>
         {selected && <DialogContent className="max-h-[92dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-md border-border bg-card p-5 sm:p-6">
           <div>
-            <p className="eyebrow text-accent">Robot 0{selected.id} · Simulation</p>
+            <p className="eyebrow text-accent">Robot 0{selected.id} · Test</p>
             <DialogTitle className="mt-2 text-2xl">{selected.reference} · {selected.base}/USDT</DialogTitle>
             <DialogDescription className="mt-2 leading-relaxed">
-              {started ? 'Votre simulation est active sur ce navigateur.' : 'Activation gratuite, sans date limite.'} Aucun ordre réel, aucun débit. Les points ne sont ni convertibles ni retirables.
+              {started ? 'Votre achat de test est actif.' : selectedPurchase ? 'Ce robot est déjà acheté et prêt à être activé.' : 'L’achat débite uniquement votre portefeuille fictif. Aucun ordre réel ni retrait n’est effectué.'}
             </DialogDescription>
           </div>
           <dl className="num grid grid-cols-2 gap-3 rounded-sm bg-secondary/60 p-4 text-sm">
-            <div><dt className="text-xs text-muted-foreground">Capital fictif</dt><dd className="mt-1 font-semibold">{number(selected.capital)} FCFA</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Prix de test</dt><dd className="mt-1 font-semibold">{number(selected.capital)} FCFA</dd></div>
             <div><dt className="text-xs text-muted-foreground">Par jour validé</dt><dd className="mt-1 font-semibold">{dailyRange(selected.capital)} points</dd></div>
           </dl>
           <p className="text-sm leading-relaxed">Les {number(selected.capital)} points sont répartis sur {DAYS_REQUIRED} séances. Le cumul est arrondi à l’entier inférieur après chaque séance. Les jours manqués et les bonus de Noël ne comptent pas.</p>
@@ -98,11 +121,13 @@ export default function RobotCatalog({ compact = false }: { compact?: boolean })
           </div>}
           <p className="text-xs text-muted-foreground">Une seule validation par jour avant minuit UTC. Les jours peuvent être espacés.</p>
           {error && <p className="text-sm text-accent" role="alert">{error}</p>}
+          {purchaseError && <p className="text-sm text-accent" role="alert">{purchaseError}</p>}
           {started ? <div className="grid gap-2">
             <Link to="/tasks?mode=demo" className="btn-primary">Aller aux tâches <ArrowRight size={16} /></Link>
             <Link to="/investments?mode=demo" className="btn-ghost">Voir mes actifs simulés</Link>
-          </div> : <button type="button" className="btn-primary min-h-12" disabled={saving || loading} onClick={activate}>
-            {saving ? 'Activation…' : 'Activer la simulation'} <ArrowRight size={16} />
+          </div> : !user ? <Link to="/auth?mode=login" className="btn-primary min-h-12">Connectez-vous pour acheter <ArrowRight size={16} /></Link> :
+            <button type="button" className="btn-primary min-h-12" disabled={saving || loading || !account} onClick={activate}>
+            {saving ? 'Achat…' : selectedPurchase ? 'Activer le robot déjà acheté' : 'Acheter et activer'} <ArrowRight size={16} />
           </button>}
         </DialogContent>}
       </Dialog>

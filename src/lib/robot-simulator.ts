@@ -32,6 +32,7 @@ const dayNumber = z.number().int().min(0).max(100_000);
 const schema = z.object({
   runs: z.array(z.object({
     robotId: z.number().int().min(1).max(ROBOTS.length),
+    purchaseId: z.string().uuid().optional(),
     start: dayNumber,
     cycleDays: z.union([z.literal(PREVIOUS_DAYS), z.literal(DAYS_REQUIRED)]).optional(),
     completed: z.array(dayNumber).max(365), // Retain full histories written under the former annual rule.
@@ -86,7 +87,7 @@ export function portfolio(state: Simulation, day: number) {
 }
 
 export type SimulationAction =
-  | { type: 'activate'; id: number }
+  | { type: 'activate'; id: number; purchaseId?: string }
   | { type: 'replay'; id: number; sessionDay: number };
 
 export function updateSimulation(state: Simulation, action: SimulationAction, day: number): Simulation {
@@ -94,8 +95,9 @@ export function updateSimulation(state: Simulation, action: SimulationAction, da
   if (action.type === 'activate') {
     if (!ROBOTS.some(robot => robot.id === action.id)) return state;
     // Starting a new exercise is explicit and cannot award a second session on the same day.
-    if (current && (current.completed.length < current.cycleDays || current.completed.some(d => d >= day))) return state;
-    return { ...state, runs: [...state.runs, { robotId: action.id, start: day, cycleDays: DAYS_REQUIRED, completed: [] }] };
+    if (current?.purchaseId && (current.completed.length < current.cycleDays || current.completed.some(d => d >= day))) return state;
+    if (!action.purchaseId && current && (current.completed.length < current.cycleDays || current.completed.some(d => d >= day))) return state;
+    return { ...state, runs: [...state.runs, { robotId: action.id, purchaseId: action.purchaseId, start: day, cycleDays: DAYS_REQUIRED, completed: [] }] };
   }
   if (!current || current.start > day || action.sessionDay !== day - 1 ||
       current.completed.length >= current.cycleDays || current.completed.some(d => d >= day)) return state;

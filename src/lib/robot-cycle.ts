@@ -11,4 +11,4 @@ export function sessionPoints(target: number, position: number, days: number = D
   return exerciseScore(target, position, days) - exerciseScore(target, position - 1, days);
 }
 
-export const ROBOT_NOTICE = `Les robots sont des simulations gratuites. Après ${DAYS_REQUIRED} jours validés, chaque robot atteint son objectif en points. Les jours manqués et les bonus de Noël ne comptent pas. Les points ne sont pas retirables et ne remboursent pas votre dépôt.`;
+export const ROBOT_NOTICE = `Les robots utilisent un portefeuille de test fictif crédité par l’administration. Les achats et récompenses n’affectent pas le solde réel et ne sont pas retirables. Après ${DAYS_REQUIRED} séances validées, le cycle se termine.`;

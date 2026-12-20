@@ -23,18 +23,18 @@ export default function Plans() {
       <main className={`mx-auto max-w-6xl px-3 pt-4 sm:px-6 sm:pt-7 lg:px-8 ${user ? 'pb-28' : 'pb-10'}`}>
         {pathname === '/plans' ? <header className="flex flex-wrap items-center justify-between gap-5 rounded-md bg-foreground p-5 text-background sm:p-7">
           <div className="max-w-xl">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[hsl(var(--festive-gold))]">Simulation gratuite · {DAYS_REQUIRED} jours validés</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[hsl(var(--festive-gold))]">Solde fictif · {DAYS_REQUIRED} jours validés</p>
             <h1 className="mt-2 text-[26px] leading-tight tracking-tight sm:text-3xl">Robots de trading</h1>
-            <p className="mt-2 text-sm leading-relaxed text-background/80">Chaque robot s’arrête lorsque ses points atteignent son capital fictif de départ. Vous pouvez espacer les séances. Les bonus de Noël restent séparés.</p>
+            <p className="mt-2 text-sm leading-relaxed text-background/80">Achetez les robots avec le portefeuille de test crédité par l’administration. Les récompenses de séance sont fictives et non retirables.</p>
           </div>
           <div className="max-w-xs border-l-2 border-[hsl(var(--festive-gold))] pl-4">
             <p className="text-sm font-semibold"><span className="num mr-2 text-2xl">1 / {DAYS_REQUIRED}</span>de l’objectif par séance</p>
             <p className="mt-1 text-xs leading-relaxed text-background/75">Une validation par jour avant minuit UTC. Aucun ordre réel ni prélèvement. Points non retirables.</p>
           </div>
         </header> : <header className="rounded-md bg-foreground px-5 py-4 text-background">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[hsl(var(--festive-gold))]">Simulation gratuite · {DAYS_REQUIRED} jours validés</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[hsl(var(--festive-gold))]">Portefeuille de test · {DAYS_REQUIRED} jours</p>
           <h1 className="mt-1 text-2xl">{pathname === '/tasks' ? 'Tâches du jour' : 'Mes actifs simulés'}</h1>
-          <p className="mt-1 text-sm text-background/80">Aucun ordre réel. Les points ne sont pas retirables.</p>
+          <p className="mt-1 text-sm text-background/80">Aucun ordre réel. Le solde et les gains de test ne sont pas retirables.</p>
         </header>}
         <nav aria-label="Simulation" className="mb-5 mt-3 flex justify-between border-b border-border sm:justify-start sm:gap-5">
           {sections.map(({ path, icon: Icon, label }) =>

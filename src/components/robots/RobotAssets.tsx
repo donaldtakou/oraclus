@@ -43,7 +43,7 @@ function Replay({ robot, days, cycleDays }: { robot: Robot; days: number[]; cycl
 }
 
 export default function RobotAssets() {
-  const { runs, active, pending, error, loading } = useRobotSimulation();
+  const { runs, active, pending, error, loading, account } = useRobotSimulation();
   const [expanded, setExpanded] = useState('');
   const points = runs.reduce((sum, run) => sum + run.points, 0);
   return (
@@ -52,7 +52,8 @@ export default function RobotAssets() {
         <div>
           <p className="eyebrow">Mes actifs simulés · {active.length} en cours</p>
           <h2 className="num mt-1 text-2xl">{number(points)} points</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Total des robots hors bonus de Noël. Ces points ne sont pas retirables.</p>
+          <p className="num mt-2 text-sm font-semibold">Portefeuille de test · {number(account?.balance ?? 0)} FCFA fictifs</p>
+          <p className="mt-1 text-xs text-muted-foreground">Les points et le portefeuille de test sont fictifs, séparés du solde réel et non retirables.</p>
         </div>
         {pending.length ? <Link to="/tasks?mode=demo" className="btn-primary">Lancer les tâches <ArrowRight size={16} /></Link> :
           <Link to="/plans" className="btn-ghost">Voir les robots <ArrowRight size={16} /></Link>}
@@ -78,11 +79,11 @@ export default function RobotAssets() {
               <div role="progressbar" aria-label={'Progression ' + run.robot.reference} aria-valuenow={run.completed.length} aria-valuemin={0} aria-valuemax={run.cycleDays} className="my-2 h-1.5 overflow-hidden rounded-sm bg-secondary">
                 <div className="h-full bg-primary" style={{ width: run.points / run.robot.capital * 100 + '%' }} />
               </div>
-              <p className="num text-sm"><strong>{number(run.points)} / {number(run.robot.capital)} points</strong>
+              <p className="num text-sm"><strong>{number(run.points)} / {number(run.robot.capital)} points de test</strong>
                 {run.active && <> · <span className="inline-block">{run.remaining} jour{run.remaining > 1 && 's'} à valider ({number(run.pointsLeft)} pts)</span></>}
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <p className="num text-sm">Capital fictif de départ · {number(run.robot.capital)} FCFA</p>
+                <p className="num text-sm">Prix du robot · {number(run.robot.capital)} FCFA fictifs</p>
                 {!!run.completed.length && <button aria-expanded={expanded === id} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-accent" onClick={() => setExpanded(expanded === id ? '' : id)}>
                   Historique des séances {expanded === id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                 </button>}

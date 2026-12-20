@@ -54,7 +54,7 @@ export default function RobotTasks() {
         </div>
       ) : <>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Lancez la tâche avant minuit UTC pour analyser les cours de la veille. Les nouveaux cycles durent {DAYS_REQUIRED} jours validés. Une pause conserve votre progression.
+          Lancez la tâche avant minuit UTC pour analyser les cours de la veille. La récompense versée au portefeuille de test est prédéfinie et ne dépend pas de la variation du marché. Les cycles durent {DAYS_REQUIRED} jours validés; une pause conserve votre progression.
         </p>
         <ul className="my-5 divide-y divide-border border-y border-border" aria-live="polite">
           {today.map(run => {

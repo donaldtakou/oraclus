@@ -4,12 +4,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Eye, CreditCard, Search, Loader2, Trash2 } from "lucide-react";
+import { Bot, Eye, CreditCard, Search, Loader2, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { UserDetailsDialog } from "./UserDetailsDialog";
 import { CreditUserDialog } from "./CreditUserDialog";
+import { RobotTestCreditDialog } from "./RobotTestCreditDialog";
 import { DeleteUserDialog } from "./DeleteUserDialog";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -35,6 +36,7 @@ export function UsersTable() {
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
+  const [robotTestCreditOpen, setRobotTestCreditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [creditUserId, setCreditUserId] = useState<string | null>(null);
   const [creditUserName, setCreditUserName] = useState<string | null>(null);
@@ -100,6 +102,12 @@ export function UsersTable() {
     setCreditUserId(user.user_id);
     setCreditUserName(user.full_name || user.phone_number);
     setCreditOpen(true);
+  };
+
+  const handleRobotTestCredit = (user: UserProfile) => {
+    setCreditUserId(user.user_id);
+    setCreditUserName(user.full_name || user.phone_number);
+    setRobotTestCreditOpen(true);
   };
 
   const handleDeleteUser = (user: UserProfile) => {
@@ -177,6 +185,9 @@ export function UsersTable() {
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleCreditUser(user)}>
                       <CreditCard className="h-4 w-4" />
                     </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleRobotTestCredit(user)} title="Créditer le portefeuille de test" aria-label="Créditer le portefeuille de test">
+                      <Bot className="h-4 w-4" />
+                    </Button>
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDeleteUser(user)}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -233,8 +244,11 @@ export function UsersTable() {
                       <Button variant="ghost" size="icon" onClick={() => handleViewDetails(user)} title="Voir">
                         <Eye className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleCreditUser(user)} title="Créditer">
+                      <Button variant="ghost" size="icon" onClick={() => handleCreditUser(user)} title="Créditer le solde réel">
                         <CreditCard className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => handleRobotTestCredit(user)} title="Créditer le solde fictif de test" aria-label="Créditer le solde fictif de test">
+                        <Bot className="h-4 w-4" />
                       </Button>
                       <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDeleteUser(user)} title="Supprimer">
                         <Trash2 className="h-4 w-4" />
@@ -250,6 +264,7 @@ export function UsersTable() {
 
       <UserDetailsDialog user={selectedUser} open={detailsOpen} onOpenChange={setDetailsOpen} />
       <CreditUserDialog userId={creditUserId} userName={creditUserName} open={creditOpen} onOpenChange={setCreditOpen} onSuccess={fetchUsers} />
+      <RobotTestCreditDialog userId={creditUserId} userName={creditUserName} open={robotTestCreditOpen} onOpenChange={setRobotTestCreditOpen} onSuccess={fetchUsers} />
       <DeleteUserDialog userId={deleteUserId} userName={deleteUserName} open={deleteOpen} onOpenChange={setDeleteOpen} onSuccess={fetchUsers} />
     </div>
   );

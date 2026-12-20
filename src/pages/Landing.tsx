@@ -17,9 +17,9 @@ const figures = (count: number) => [
 ];
 
 const steps = [
-  { n: '01', t: 'Choisissez un robot', d: 'Huit scénarios utilisent un capital fictif de 3 000 à 2 000 000 FCFA. L’activation est gratuite.' },
+  { n: '01', t: 'Achetez un robot de test', d: 'Le prix de 3 000 à 2 000 000 FCFA fictifs est débité du portefeuille de test crédité par l’administration.' },
   { n: '02', t: 'Lancez la tâche du jour', d: 'Les robots analysent la séance de la veille. Lancez-les avant minuit UTC. Une journée manquée laisse le compteur inchangé.' },
-  { n: '03', t: 'Consultez vos actifs', d: 'Retrouvez vos points, les jours manqués et la variation historique de chaque paire. Les points restent séparés de votre solde.' },
+  { n: '03', t: 'Consultez vos actifs', d: 'Retrouvez vos points, les jours manqués et votre solde de test. Les gains sont fictifs, sans ordre réel et non retirables.' },
 ];
 
 const Landing = () => {
@@ -46,16 +46,16 @@ const Landing = () => {
           <div className="flex flex-col justify-center px-5 py-10 lg:col-span-6 lg:px-8 lg:py-24">
             <p className="eyebrow text-[hsl(var(--festive-pine))]">{holidaySeason ? (christmasDay ? 'Joyeux Noël · Simulateur de trading' : 'Édition de fin d’année · Simulateur de trading') : 'Simulateur de trading'}</p>
             <h1 className="mt-4 font-display text-[36px] font-bold leading-[1.05] tracking-tight sm:text-6xl">
-              Explorez le marché avec huit robots de trading.
+              Testez huit robots de trading avec un portefeuille fictif.
             </h1>
             <p className="mt-6 max-w-md text-base leading-relaxed text-muted-foreground">
-              Suivez les cours en direct et testez une séance de trading chaque jour avec un capital fictif. Aucun dépôt nécessaire.
+              Les achats et récompenses utilisent un solde fictif crédité par l’administration. Aucun dépôt réel, ordre réel ou retrait n’est effectué.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
               <button onClick={() => go('register')} className="btn-primary">{user ? 'Mon tableau de bord' : 'Créer un compte'} <ArrowRight size={17} /></button>
               {!user && <button onClick={() => go('login')} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold hover:underline">Se connecter <ArrowUpRight size={16} /></button>}
             </div>
-            <Link to={'/plans' + window.location.search} className="mt-6 inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-accent hover:underline">Essayer les robots gratuitement <ArrowRight size={16} /></Link>
+            <Link to={'/plans' + window.location.search} className="mt-6 inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-accent hover:underline">Acheter un robot de test <ArrowRight size={16} /></Link>
             <Link to={'/market' + window.location.search} className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-accent hover:underline">
               <ChartNoAxesCombined size={18} /> Voir les cours crypto en direct <ArrowRight size={16} />
             </Link>

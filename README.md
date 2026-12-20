@@ -9,6 +9,7 @@ ORACLYS is a mobile-first mining equipment investment platform built with React,
 - Investment plans, daily returns, gift codes, team referrals, tasks and administration.
 - A public **Marché crypto** page at `/market` with Binance Spot data for eight USDT pairs. It shows 24-hour statistics and interactive charts from one hour to 30 days. If the live stream drops, the page switches to periodic HTTP updates and flags stale prices.
 - A paper-trading robot using one-minute EMA 5/13 crossovers for BTC, ETH, BNB and SOL. Positions and results last until the user leaves the page. The simulator cannot send orders or modify balances.
+- Robot exercises require a separate test wallet. Administrators can credit this fictional balance from the user list; robot purchases debit it and validated daily exercises return fictional rewards to it. PostgreSQL records and audits these test-only transactions separately from real balances, deposits and withdrawals.
 - Eight free scenarios in /plans. A manual daily launch analyses the previous closed UTC session for each active scenario. Each new exercise divides the nominal amount into 29 sessions in non-redeemable points, independent of price moves. The cumulative score rounds down to whole points and reaches exactly the target on the 29th distinct validated UTC day. Incomplete older runs retain their validated dates and use the new scale. Already completed 20-day runs keep their original scores. There is no calendar deadline. Missed days cannot be replayed and holiday points never count toward the target. Historical sessions remain readable, including those beyond the cap. A new run requires explicit activation on a later UTC day. These exercises have no link to equipment purchases or providers.
 - Optional Christmas quiz in /tasks from 1 through 25 December UTC. Completing 5–10 questions awards 100–300 non-redeemable points once per day. Quiz and robot progress stay in that browser and are scoped to the current account or visitor. The client no longer calls the legacy monetary quiz RPC. Historical rewards remain visible in earnings.
 - Seasonal gift-code messaging links to the existing gift-code flow. A visual promotion does not credit a balance; only a valid gift code can do that.
@@ -55,7 +56,7 @@ Deploy `saspay-deposit`, `saspay-payout-quote` and `saspay-webhook`, then redepl
 
 ## Database changes
 
-SQL changes are stored in `drizzle/migrations`. These are incremental changes against the existing Supabase schema; this repository does not include a complete database bootstrap. Review the target project and migration contents before applying them.
+SQL changes are stored as versioned scripts in `drizzle/migrations`; the application database is Supabase, not a Drizzle-managed database. These are incremental changes against the existing Supabase schema; this repository does not include a complete database bootstrap. Run `drizzle/migrations/0010_robot_test_wallet.sql` in the Supabase SQL Editor after the earlier migrations before enabling robot test-wallet purchases. Review the target project and migration contents before applying them. The robot test wallet is not withdrawable and does not change the real account balance.
 
 ## Main routes
 
