@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { registrationCountries as countries } from '@/lib/registration-countries';
+import additionalPlans from '@/lib/registration-additional-plans.json';
 import { previewOnly } from '@/lib/preview';
 
 // Account eligibility depends on the numbering plan. It never authorizes a payment.
 export function useRegistrationCountries(enabled: boolean) {
   const plans = useQuery({
-    queryKey: ['registration-plan-check', countries.map(c => [c.code, c.phoneExample])],
+    queryKey: ['registration-plan-check-v2', countries.map(c => [c.code, c.phoneExample])],
     enabled: enabled && !previewOnly,
     staleTime: 30 * 60_000,
     retry: false,
@@ -23,7 +24,10 @@ export function useRegistrationCountries(enabled: boolean) {
           }).abortSignal(controller.signal);
           return !result.error && result.data === true;
         }));
-        return countries.filter((_, i) => {
+        return countries.filter((country, i) => {
+          // Keep the requested registration choices visible even before server activation.
+          // signUp still validates the actual number on the server before creating an account.
+          if (Object.prototype.hasOwnProperty.call(additionalPlans, country.code)) return true;
           const result = results[i];
           return result.status === 'fulfilled' && result.value;
         });
