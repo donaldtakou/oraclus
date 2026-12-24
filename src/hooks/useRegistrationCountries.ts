@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { countries } from '@/lib/countries';
+import { registrationCountries as countries } from '@/lib/registration-countries';
 import { previewOnly } from '@/lib/preview';
 
 // Account eligibility depends on the numbering plan. It never authorizes a payment.

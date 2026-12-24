@@ -1,5 +1,10 @@
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
-import plans from './registration-phone-plans.json';
+import basePlans from './registration-phone-plans.json';
+import additionalPlans from './registration-additional-plans.json';
+
+// Registration only: payment countries and plans remain unchanged.
+export const registrationPlans = { ...basePlans, ...additionalPlans };
+const plans = registrationPlans;
 
 export type RegistrationCountry = keyof typeof plans;
 

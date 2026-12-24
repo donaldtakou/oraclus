@@ -11,12 +11,16 @@ describe('Registration mobile numbering rules', () => {
     ['NE', '96123456', '22796123456'],
     ['TG', '90123456', '22890123456'],
     ['SN', '771234567', '221771234567'],
+    ['CD', '991234567', '243991234567'],
+    ['GA', '06031234', '24106031234'],
+    ['GA', '77123456', '24177123456'],
+    ['GA', '07123456', '24107123456'],
   ])('accepts the current mobile format for %s', (country, input, msisdn) => {
     expect(validateRegistrationPhone(input, country)).toEqual({ isValid: true, nationalNumber: msisdn.slice(3), msisdn });
   });
   it.each([
     ['CM', '123456789'], ['BF', '99123456'], ['CI', '0312345678'],
-    ['BJ', '0177123456'], ['CG', '091234567'], ['GA', '07123456'], ['SN', '741234567'],
+    ['BJ', '0177123456'], ['CG', '091234567'], ['GA', '08123456'], ['SN', '741234567'],
   ])('rejects unrecognized mobile prefixes for %s', (country, input) => {
     expect(validateRegistrationPhone(input, country).isValid).toBe(false);
   });
@@ -30,8 +34,7 @@ describe('Registration mobile numbering rules', () => {
     expect(validateRegistrationPhone(input, 'CM')).toEqual({ isValid: true, nationalNumber: '690123456', msisdn: '237690123456' });
   });
   it.each([
-    ['GA', '077123456'], ['GA', '+24177123456'], ['CG', '061234567'],
-    ['CD', '991234567'], ['TD', '66123456'], ['GN', '622123456'],
+    ['CG', '061234567'], ['TD', '66123456'], ['GN', '622123456'],
   ])('rejects even correctly formatted registrations in %s', (code, phone) => {
     expect(validateRegistrationPhone(phone, code)).toEqual({ isValid: false, error: 'Pays non pris en charge.' });
   });

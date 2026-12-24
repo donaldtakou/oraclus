@@ -3,7 +3,7 @@ import { previewOnly } from '@/lib/preview';
 import { ArrowLeft, ArrowRight, CircleCheck, CircleHelp, Eye, EyeOff, LockKeyhole, Phone, Ticket } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useRegistrationCountries } from '@/hooks/useRegistrationCountries';
-import { detectCountry } from '@/lib/countries';
+import { detectRegistrationCountry as detectCountry } from '@/lib/registration-countries';
 import { useAuth } from '@/hooks/useAuth';
 import { accountDestination, authMessage, passwordIssue } from '@/lib/auth-form';
 import Logo from '@/components/Logo';
